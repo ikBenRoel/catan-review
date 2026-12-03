@@ -340,6 +340,7 @@ def main():
     ap.add_argument("--viewer", default="RED", help="color of the player to review")
     ap.add_argument("--analysis-seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--engine", choices=analyze.ENGINES, default="python", help="who plays the simulated games")
     ap.add_argument("--name", default=None)
     ap.add_argument("--out", default="review.json")
     ap.add_argument("--checkpoint", default=None, help="file to save progress in, for restarts")
@@ -369,6 +370,7 @@ def main():
         "viewer": VIEWER.value,
         "analysisSeed": args.analysis_seed,
         "workers": args.workers,
+        "engine": args.engine,
     }
     write_status(args.status, state="running", done=0, total=total, started=time.time())
 
@@ -441,6 +443,7 @@ def main():
         method=args.method,
         adaptive=settings["adaptive"],
         max_candidates=args.candidates,
+        engine=args.engine,
     )
     moments = []
     by_index = {m["index"]: m for m in moments_raw}

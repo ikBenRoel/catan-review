@@ -8,10 +8,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import pytest
 from catanatron.game import Game
 from catanatron.models.player import Color
 
-from analyze import make_players, estimate, pick_candidates
+from analyze import ENGINES, make_players, estimate, pick_candidates
 from catanatron.players.weighted_random import WeightedRandomPlayer
 from infoset import sample_world, viewer_fingerprint
 
@@ -67,16 +68,34 @@ def test_sampled_worlds_ignore_hidden_info():
             assert world_signature(a) == world_signature(b), f"leak at seed {seed}/{s}"
 
 
-def test_review_is_identical():
+@pytest.mark.parametrize("engine", ENGINES)
+def test_review_is_identical(engine):
+    if engine == "rust":
+        pytest.importorskip("catan_rs")
     g = midgame(3, 120)
     twin = other_truth(g)
     played = g.playable_actions[0]
     ca = pick_candidates(g, VIEWER, played, random.Random(1))
     cb = pick_candidates(twin, VIEWER, played, random.Random(1))
     assert ca == cb
-    ra = estimate(g, VIEWER, ca, 6, random.Random(2))
-    rb = estimate(twin, VIEWER, cb, 6, random.Random(2))
+    worlds = 6 if engine == "python" else 200
+    ra = estimate(g, VIEWER, ca, worlds, random.Random(2), return_worlds=True, engine=engine)
+    rb = estimate(twin, VIEWER, cb, worlds, random.Random(2), return_worlds=True, engine=engine)
     assert ra == rb
+
+
+def test_rust_is_handed_nothing_hidden():
+    """What goes to the Rust engine is the same for two games that look the
+    same to the reviewed player."""
+    from rust_bridge import snapshot
+
+    for seed in range(10):
+        g = midgame(seed, 40 + 15 * seed)
+        twin = other_truth(g)
+        for s in range(5):
+            a = sample_world(g, VIEWER, random.Random(s))
+            b = sample_world(twin, VIEWER, random.Random(s))
+            assert snapshot(a) == snapshot(b), f"leak at seed {seed}/{s}"
 
 
 def test_sample_world_does_not_touch_real_game():

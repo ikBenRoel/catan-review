@@ -111,13 +111,25 @@ def _one_world(args):
 
 _pool = None
 
+# Who plays the sampled worlds out: Catanatron, or its Rust port (rust/,
+# built with `python rust/build.py`). Worlds are sampled in Python either way.
+ENGINES = ("python", "rust")
 
-def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=False):
+
+def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=False, engine="python"):
     """Win rate per candidate. Each world (and its dice) is shared by all
     candidates, so differences come from the move, not from luck."""
     global _pool
+    if engine not in ENGINES:
+        raise ValueError(f"unknown engine {engine!r}")
     jobs = [(game, viewer, candidates, rng.getrandbits(64)) for _ in range(n_worlds)]
-    if workers > 1:
+    if engine == "rust":
+        import rust_bridge  # only needed, and only built, for this engine
+
+        seeds = [job[3] for job in jobs]
+        worlds = (sample_world(game, viewer, random.Random(seed)) for seed in seeds)
+        results = rust_bridge.wins(worlds, viewer, candidates, seeds, PLAYOUT_TURN_CAP, workers)
+    elif workers > 1:
         if _pool is None:
             _pool = multiprocessing.get_context("fork" if "fork" in multiprocessing.get_all_start_methods() else "spawn").Pool(workers)
         results = _pool.map(_one_world, jobs)
@@ -135,7 +147,7 @@ def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=F
     return rates
 
 
-def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=32, cap=256, z=2.0):
+def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=32, cap=256, z=2.0, engine="python"):
     """Like estimate(), but adds worlds only while the answer is unclear: stop
     once the leading move is ahead of the runner-up by more than ``z`` times
     the (paired) noise, the position is decided, or ``cap`` worlds are used.
@@ -143,7 +155,7 @@ def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=3
     per_world = {a: [] for a in candidates}
     n, batch = 0, min(start, cap)
     while True:
-        _, more = estimate(game, viewer, candidates, batch, rng, workers, return_worlds=True)
+        _, more = estimate(game, viewer, candidates, batch, rng, workers, return_worlds=True, engine=engine)
         for a in candidates:
             per_world[a].extend(more[a])
         n += batch
@@ -217,13 +229,15 @@ def review(
     method="fixed",
     adaptive=None,
     max_candidates=None,
+    engine="python",
 ):
     """Replay ``records`` on ``replay`` (a fresh game with the same map and
     seating) and review ``viewer``'s decisions.
 
     ``method`` is "fixed" (``n_worlds`` worlds at every decision) or
     "adaptive" (see estimate_adaptive; ``adaptive`` holds its start, step,
-    cap and z)."""
+    cap and z). ``engine`` is who plays the worlds out (see ENGINES);
+    ``workers`` is then its number of processes or threads."""
     rng = random.Random(analysis_seed)
     moments = []
     for index, record in enumerate(records):
@@ -246,12 +260,12 @@ def review(
             candidates = pick_candidates(replay, viewer, action, rng, max_candidates)
             if method == "adaptive":
                 rates, per_world, used = estimate_adaptive(
-                    replay, viewer, candidates, rng, workers, **(adaptive or {})
+                    replay, viewer, candidates, rng, workers, engine=engine, **(adaptive or {})
                 )
             else:
                 used = n_worlds
                 rates, per_world = estimate(
-                    replay, viewer, candidates, n_worlds, rng, workers, return_worlds=True
+                    replay, viewer, candidates, n_worlds, rng, workers, return_worlds=True, engine=engine
                 )
             # On a tie, the played move counts as best.
             ranked = sorted(rates, key=lambda a: (rates[a], a == action), reverse=True)

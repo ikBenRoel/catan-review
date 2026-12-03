@@ -6,6 +6,7 @@ Players are seat numbers, resources and dev cards indexes in RESOURCES and
 DEVELOPMENT_CARDS, tiles indexes in the map's land tiles.
 """
 
+import functools
 import random
 
 from catanatron.models.board import STATIC_GRAPH
@@ -41,6 +42,7 @@ def _res(resource):
     return -1 if resource is None else RESOURCES.index(resource)
 
 
+@functools.lru_cache(maxsize=8)  # a map never changes, and every world has one
 def map_snapshot(catan_map):
     return {
         "edges": [(a, b) for a, b in LAND_EDGES],
@@ -141,6 +143,19 @@ def encode_result(record):
     if kind in (ActionType.MOVE_ROBBER, ActionType.DISCARD_RESOURCE):
         return [_res(result)]
     return None
+
+
+def wins(worlds, viewer, candidates, seeds, turn_cap, threads):
+    """For every sampled world, whether ``viewer`` wins after each candidate,
+    with the Rust engine playing the games out on ``threads`` threads. Rust is
+    handed only the sampled worlds, never the real game."""
+    import catan_rs
+
+    jobs = []
+    for world, seed in zip(worlds, seeds):
+        jobs.append((snapshot(world), [encode(world, a) for a in candidates], seed))
+        seat = world.state.color_to_index[viewer]
+    return [[winner == seat for winner, _ in result] for result in catan_rs.playouts(jobs, turn_cap, threads)]
 
 
 class Recorder(random.Random):

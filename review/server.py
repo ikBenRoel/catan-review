@@ -19,6 +19,7 @@ checkpoint, so after a server restart a cut-off job resumes where it stopped.
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -40,6 +41,8 @@ IMPORTS = os.path.join(HERE, "imports")
 JOBS_FILE = os.path.join(IMPORTS, "jobs.json")
 CORES = os.cpu_count() or 1
 MAX_BODY = 20 * 1024 * 1024
+# The Rust engine is offered when it has been built (python rust/build.py).
+ENGINES = ["python"] + (["rust"] if importlib.util.find_spec("catan_rs") else [])
 
 DEFAULTS = {
     "method": "adaptive",
@@ -50,6 +53,7 @@ DEFAULTS = {
     "viewer": None,  # the importer picks; RED if it plays
     "analysisSeed": 1,
     "workers": CORES,
+    "engine": "python",
 }
 
 lock = threading.Lock()
@@ -124,7 +128,10 @@ def clean_settings(raw, colors):
         "viewer": (raw.get("viewer") or ("RED" if "RED" in colors else colors[0])).upper(),
         "analysisSeed": _num(raw.get("analysisSeed", 1), int, 0, 2**31, "Analysis seed"),
         "workers": _num(raw.get("workers", DEFAULTS["workers"]), int, 1, CORES, "Cores"),
+        "engine": raw.get("engine", DEFAULTS["engine"]),
     }
+    if s["engine"] not in ENGINES:
+        raise gamefile.GameFileError(f"engine must be one of: {', '.join(ENGINES)}")
     if s["method"] not in ("fixed", "adaptive"):
         raise gamefile.GameFileError("method must be fixed or adaptive")
     if s["decisions"] not in ("all", "main"):
@@ -161,6 +168,7 @@ def command(job):
         "--viewer", s["viewer"],
         "--analysis-seed", str(s["analysisSeed"]),
         "--workers", str(s["workers"]),
+        "--engine", s.get("engine", "python"),
     ]
 
 
@@ -267,7 +275,7 @@ class Handler(SimpleHTTPRequestHandler):
             running = None
             with lock:
                 running = current["id"]
-            return self.send_json({"server": True, "cores": CORES, "defaults": DEFAULTS, "running": running, "modes": list(gamefile.generate.MODES)})
+            return self.send_json({"server": True, "cores": CORES, "defaults": DEFAULTS, "running": running, "modes": list(gamefile.generate.MODES), "engines": ENGINES})
         if self.path == "/api/jobs":
             with lock:
                 return self.send_json([job_view(j) for j in reversed(jobs)])

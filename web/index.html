@@ -383,6 +383,10 @@ details.adv > div { display: grid; gap: 12px; }
       <details class="adv">
         <summary>Advanced</summary>
         <div>
+          <div class="field" id="engineBox" hidden><span class="lab">Engine</span><div class="opts">
+              <label><input type="radio" name="engine" value="python" checked>Python</label>
+              <label><input type="radio" name="engine" value="rust">Rust</label></div>
+            <span class="hint">Who plays the simulated games. Rust is much faster and uses the same rules and bot.</span></div>
           <div class="field"><label for="sWorkers">Cores</label><div class="rangebox"><input type="range" id="sWorkersR" min="1" step="1"><input type="number" id="sWorkers" min="1"></div>
             <span class="hint" id="coresHint"></span></div>
           <div class="field"><label for="sSeed">Analysis seed</label><input type="number" id="sSeed" min="0">
@@ -489,6 +493,7 @@ let jobsTimer = null, lastJobs = [];
 const WORLD_STEPS = [8, 16, 32, 64, 128, 256, 512, 1024];
 // Rough cost of one simulated game, in core-seconds (measured on 1v1 games to 15).
 const SEC_PER_PLAYOUT = { "1v1": 0.55, "4p": 0.9 };
+const RUST_SEC_PER_PLAYOUT = 0.0016, SEC_PER_WORLD = 0.0006;
 
 function api(path, body) {
   return fetch("api/" + path, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -561,6 +566,8 @@ function fillForm(sm, def, cores) {
   $("sViewer").innerHTML = sm.colors.map(c => `<label><input type="radio" name="viewer" value="${c}" ${c === pick ? "checked" : ""}><span class="dot" style="background:${PCOL[c]}"></span>${PNAME(c)} <span class="num" style="color:var(--muted)">${sm.decisions[c]} decisions</span></label>`).join("");
   setRadio("method", def.method);
   setRadio("dec", def.decisions);
+  $("engineBox").hidden = !((SERVER && SERVER.engines) || []).includes("rust");
+  setRadio("engine", def.engine || "python");
   setWorlds(def.worlds);
   $("aStart").value = def.adaptive.start; $("aStep").value = def.adaptive.step; $("aCap").value = def.adaptive.cap;
   $("aZ").value = $("aZR").value = def.adaptive.z;
@@ -597,6 +604,7 @@ function settings() {
     viewer: radio("viewer"),
     analysisSeed: +$("sSeed").value,
     workers: +$("sWorkers").value,
+    engine: radio("engine") || "python",
   };
 }
 function fmtDur(sec) {
@@ -618,7 +626,11 @@ function syncForm() {
   const worlds = ada ? Math.min(st.adaptive.cap, st.adaptive.start * 1.5) : st.worlds;
   const cands = Math.min(st.candidates, 4); // many decisions have fewer options than the limit
   const sims = decisions * worlds * cands;
-  const sec = sims * (SEC_PER_PLAYOUT[summ.mode] || 0.7) / Math.max(1, st.workers);
+  const cores = Math.max(1, st.workers);
+  // Rust: the games are cheap; sampling the worlds, in Python on one core, counts too.
+  const sec = st.engine === "rust"
+    ? sims * RUST_SEC_PER_PLAYOUT / cores + decisions * worlds * SEC_PER_WORLD
+    : sims * (SEC_PER_PLAYOUT[summ.mode] || 0.7) / cores;
   const bad = !st.viewer || (ada && st.adaptive.start > st.adaptive.cap);
   $("costTxt").innerHTML = bad
     ? `<span class="muted">${!st.viewer ? "Pick a player to review." : "Start can't be more than the maximum."}</span>`
@@ -669,7 +681,7 @@ function renderJobs(list) {
       : (j.state === "queued" || j.state === "running") ? `<button class="hbtn small" data-cancel="${j.id}">Cancel</button>` : "";
     return `<div class="job">
       <div class="top"><b>${esc(j.name)}</b>${btn}</div>
-      <div class="st">${esc(st)} · ${esc(PNAME(s.viewer))} · ${esc(how)} · ${s.candidates} options · ${s.decisions === "main" ? "main decisions" : "all decisions"}${j.note ? " · " + esc(j.note) : ""}</div>
+      <div class="st">${esc(st)} · ${esc(PNAME(s.viewer))} · ${esc(how)} · ${s.candidates} options · ${s.decisions === "main" ? "main decisions" : "all decisions"}${s.engine === "rust" ? " · Rust" : ""}${j.note ? " · " + esc(j.note) : ""}</div>
       ${j.state === "running" || j.state === "queued" ? `<div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` : ""}
       ${j.state === "failed" && j.error ? `<pre>${esc(j.error)}</pre>` : ""}
     </div>`;

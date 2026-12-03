@@ -63,3 +63,23 @@ def test_playouts_do_not_depend_on_the_number_of_threads(positions):
     assert one == catan_rs.playouts(jobs, 250, 4)
     assert [len(r) for r in one] == [len(candidates) for _, candidates, _ in jobs]
     assert any(winner >= 0 for r in one for winner, _ in r)
+
+
+def test_review_runs_with_either_engine():
+    """The same decisions and the same candidates; the win chances are estimates."""
+    import gamefile
+    import generate
+    from analyze import review
+    from catanatron.models.player import Color
+
+    saved = gamefile.load(os.path.join(os.path.dirname(__file__), os.pardir, "games", "1v1_103.pkl"))
+    records = saved["records"][:30]
+
+    def run(engine, worlds):
+        replay = generate.new_game(saved["seed"], saved["mode"])
+        return review(replay, records, Color.RED, worlds, analysis_seed=1, engine=engine)
+
+    python, rust = run("python", 2), run("rust", 64)
+    assert [m["index"] for m in python] == [m["index"] for m in rust]
+    assert rust and all(0 <= w <= 1 for m in rust for _, w in m["candidates"])
+    assert [m["candidates"] for m in run("rust", 64)] == [m["candidates"] for m in rust]  # repeatable
