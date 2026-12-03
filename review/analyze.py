@@ -1,0 +1,289 @@
+"""Post-game review: replay a finished game and, at each decision of the
+reviewed player, estimate the win chance of the move they played against the
+alternatives.
+
+Every estimate starts from ``sample_world`` (see infoset.py): the player is
+only judged on what they could see at that moment, never on cards that were
+hidden or dice that came later.
+
+Components reused from Catanatron: the rules engine, its value-function bot
+(as the policy every seat follows in simulations) and its candidate ranking.
+"""
+
+import math
+import multiprocessing
+import random
+import time
+
+from catanatron.game import Game
+from catanatron.models.player import Color
+from catanatron.models.enums import ActionType
+from catanatron.players.value import ValueFunctionPlayer, get_value_fn
+
+from infoset import sample_world
+
+# The first demo reviewed only these decisions (roads and discards were left
+# out). review() now looks at every decision with more than one option unless
+# it is given this set.
+REVIEWED = {
+    ActionType.BUILD_SETTLEMENT,
+    ActionType.BUILD_CITY,
+    ActionType.MOVE_ROBBER,
+    ActionType.MARITIME_TRADE,
+    ActionType.BUY_DEVELOPMENT_CARD,
+    ActionType.PLAY_KNIGHT_CARD,
+    ActionType.PLAY_MONOPOLY,
+    ActionType.PLAY_YEAR_OF_PLENTY,
+    ActionType.PLAY_ROAD_BUILDING,
+    ActionType.ACCEPT_TRADE,
+    ActionType.REJECT_TRADE,
+    ActionType.CONFIRM_TRADE,
+    ActionType.CANCEL_TRADE,
+    ActionType.END_TURN,
+}
+
+MAX_CANDIDATES = 5
+PLAYOUT_TURN_CAP = 250  # extra turns per playout before calling it unfinished
+
+LABELS = [  # (max loss in win chance, label)
+    (0.03, "Good"),
+    (0.07, "Inaccuracy"),
+    (0.15, "Mistake"),
+    (1.01, "Blunder"),
+]
+
+EXPLANATION = (
+    "Based only on what you could see at that moment, this move had the "
+    "highest estimated chance to win."
+)
+
+
+# ---------------------------------------------------------------- playouts
+
+_value_fn = get_value_fn("base_fn", None)
+_policy = {c: ValueFunctionPlayer(c) for c in Color}
+
+
+def _policy_decide(player, game, playable_actions):
+    """Every seat plays Catanatron's value-function bot in simulations, so no
+    one gets a smarter opponent model than another."""
+    return _policy[player.color].decide(game, playable_actions)
+
+
+def playout(world):
+    limit = world.state.num_turns + PLAYOUT_TURN_CAP
+    while world.winning_color() is None and world.state.num_turns < limit:
+        world.play_tick(decide_fn=_policy_decide)
+    return world.winning_color()
+
+
+# -------------------------------------------------------------- evaluation
+
+
+def pick_candidates(game, viewer, played, rng, max_candidates=None):
+    max_candidates = max_candidates or MAX_CANDIDATES
+    actions = list(game.playable_actions)
+    if len(actions) <= max_candidates:
+        return actions
+    # Rank on a sampled world so the ranking can't peek either.
+    world = sample_world(game, viewer, random.Random(rng.getrandbits(64)))
+    scored = []
+    for a in actions:
+        w = world.copy()
+        w.execute(a, validate_action=False)
+        scored.append((_value_fn(w, viewer), a))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    top = [a for _, a in scored[:max_candidates]]
+    if played not in top:
+        top.append(played)
+    return top
+
+
+def _one_world(args):
+    game, viewer, candidates, seed = args
+    result = []
+    for a in candidates:
+        world = sample_world(game, viewer, random.Random(seed))
+        world.execute(a, validate_action=False)
+        result.append(playout(world) == viewer)
+    return result
+
+
+_pool = None
+
+
+def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=False):
+    """Win rate per candidate. Each world (and its dice) is shared by all
+    candidates, so differences come from the move, not from luck."""
+    global _pool
+    jobs = [(game, viewer, candidates, rng.getrandbits(64)) for _ in range(n_worlds)]
+    if workers > 1:
+        if _pool is None:
+            _pool = multiprocessing.get_context("fork").Pool(workers)
+        results = _pool.map(_one_world, jobs)
+    else:
+        results = map(_one_world, jobs)
+    results = list(results)
+    wins = [0] * len(candidates)
+    for r in results:
+        for i, won in enumerate(r):
+            wins[i] += won
+    rates = {a: wins[i] / n_worlds for i, a in enumerate(candidates)}
+    if return_worlds:
+        per_world = {a: [r[i] for r in results] for i, a in enumerate(candidates)}
+        return rates, per_world
+    return rates
+
+
+def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=32, cap=256, z=2.0):
+    """Like estimate(), but adds worlds only while the answer is unclear: stop
+    once the leading move is ahead of the runner-up by more than ``z`` times
+    the (paired) noise, the position is decided, or ``cap`` worlds are used.
+    Returns (rates, per_world, worlds used)."""
+    per_world = {a: [] for a in candidates}
+    n, batch = 0, min(start, cap)
+    while True:
+        _, more = estimate(game, viewer, candidates, batch, rng, workers, return_worlds=True)
+        for a in candidates:
+            per_world[a].extend(more[a])
+        n += batch
+        rates = {a: sum(per_world[a]) / n for a in candidates}
+        if len(candidates) < 2 or n >= cap:
+            return rates, per_world, n
+        first, second = sorted(candidates, key=lambda a: rates[a], reverse=True)[:2]
+        diffs = [b - s for b, s in zip(per_world[first], per_world[second])]
+        m = sum(diffs) / n
+        se = math.sqrt(sum((d - m) ** 2 for d in diffs) / max(1, n - 1) / n)
+        best = rates[first]
+        if m > z * se or best < 0.02 or best > 0.98 or (abs(m) < 0.03 and se < 0.015):
+            return rates, per_world, n
+        batch = min(step, cap - n)
+
+
+def label_for(loss, stderr):
+    # A loss inside the noise of the estimate is not called a mistake.
+    if loss <= 0:
+        return "Best"
+    if loss <= 2 * stderr:
+        return "Good"
+    for limit, name in LABELS:
+        if loss <= limit:
+            return name
+    return "Blunder"
+
+
+def accuracy(loss):
+    """chess.com's move accuracy formula, applied to win-chance loss in
+    percentage points."""
+    return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss * 100) - 3.1669))
+
+
+# -------------------------------------------------------------- game flow
+
+
+def make_players(reviewed_bot=None):
+    from catanatron.players.weighted_random import WeightedRandomPlayer
+
+    reviewed_bot = reviewed_bot or WeightedRandomPlayer
+    return [
+        reviewed_bot(Color.RED),
+        ValueFunctionPlayer(Color.BLUE),
+        ValueFunctionPlayer(Color.WHITE),
+        ValueFunctionPlayer(Color.ORANGE),
+    ]
+
+
+def normalize(action, playable):
+    """The log stores some actions in more detail than the choice the player
+    had (e.g. which dev card was drawn)."""
+    if action in playable:
+        return action
+    return next(
+        (a for a in playable if a.action_type == action.action_type and a.value is None),
+        action,
+    )
+
+
+def review(
+    replay,
+    records,
+    viewer,
+    n_worlds,
+    analysis_seed,
+    workers=1,
+    on_moment=None,
+    reviewed=None,
+    done=None,
+    method="fixed",
+    adaptive=None,
+    max_candidates=None,
+):
+    """Replay ``records`` on ``replay`` (a fresh game with the same map and
+    seating) and review ``viewer``'s decisions.
+
+    ``method`` is "fixed" (``n_worlds`` worlds at every decision) or
+    "adaptive" (see estimate_adaptive; ``adaptive`` holds its start, step,
+    cap and z)."""
+    rng = random.Random(analysis_seed)
+    moments = []
+    for index, record in enumerate(records):
+        action = record.action
+        if (
+            action.color == viewer
+            and (reviewed is None or action.action_type in reviewed)
+            and len(replay.playable_actions) > 1
+            # Offers come from the demo's trade driver, not from the engine's
+            # list of choices, so there is nothing to compare them with yet.
+            and normalize(action, replay.playable_actions) in replay.playable_actions
+        ):
+            action = normalize(action, replay.playable_actions)
+            if done and index in done:
+                # Resumed run: this decision was reviewed before a restart.
+                moments.append(done[index])
+                replay.execute(record.action, validate_action=False, action_record=record)
+                continue
+            t0 = time.time()
+            candidates = pick_candidates(replay, viewer, action, rng, max_candidates)
+            if method == "adaptive":
+                rates, per_world, used = estimate_adaptive(
+                    replay, viewer, candidates, rng, workers, **(adaptive or {})
+                )
+            else:
+                used = n_worlds
+                rates, per_world = estimate(
+                    replay, viewer, candidates, n_worlds, rng, workers, return_worlds=True
+                )
+            # On a tie, the played move counts as best.
+            ranked = sorted(rates, key=lambda a: (rates[a], a == action), reverse=True)
+            best = ranked[0]
+            p_best, p_played = rates[best], rates[action]
+            loss = p_best - p_played
+            # Paired: both moves were played in the same worlds, so the noise
+            # on the difference is measured per world.
+            diffs = [b - p for b, p in zip(per_world[best], per_world[action])]
+            mean = sum(diffs) / used
+            var = sum((d - mean) ** 2 for d in diffs) / max(1, used - 1)
+            stderr = math.sqrt(var / used)
+            # When no move wins in the simulations, the game was already
+            # decided and there is nothing to learn from comparing moves.
+            decided = p_best < 0.02 or p_played > 0.98
+            label = "Decided" if decided else label_for(loss, stderr)
+            moment = {
+                "index": index,
+                "turn": replay.state.num_turns,
+                "played": action,
+                "best": best,
+                "candidates": [(a, rates[a]) for a in ranked],
+                "played_win": p_played,
+                "best_win": p_best,
+                "loss": loss,
+                "label": label,
+                "accuracy": None if decided else accuracy(loss if label != "Good" else 0),
+                "seconds": round(time.time() - t0, 1),
+                "worlds": used,
+            }
+            moments.append(moment)
+            if on_moment:
+                on_moment(moment)
+        replay.execute(record.action, validate_action=False, action_record=record)
+    return moments
