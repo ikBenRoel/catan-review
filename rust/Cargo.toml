@@ -1,0 +1,17 @@
+[package]
+name = "catan_rs"
+version = "0.1.0"
+edition = "2021"
+# A port of parts of Catanatron (https://github.com/bcollazo/catanatron).
+license = "GPL-3.0-only"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"

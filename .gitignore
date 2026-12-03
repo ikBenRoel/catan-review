@@ -12,3 +12,8 @@ review/imports/
 
 # IDE
 .idea/
+
+# Rust
+rust/target/
+review/catan_rs.pyd
+review/catan_rs.so
