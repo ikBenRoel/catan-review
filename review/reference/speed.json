@@ -1,0 +1,37 @@
+{
+ "load_percent_before": 100.0,
+ "cores": 16,
+ "python_1_core": {
+  "games": 72,
+  "moves": 14383,
+  "seconds": 45.54485009999735
+ },
+ "rust_1_core": {
+  "games": 2376,
+  "moves": 476707,
+  "seconds": 2.1294076000012865
+ },
+ "speedup_per_game": 705.820742491482,
+ "speedup_per_move": 708.8960003094708,
+ "scaling": [
+  {
+   "threads": 1,
+   "games": 2376,
+   "moves": 474707,
+   "seconds": 1.8723030000001017
+  },
+  {
+   "threads": 8,
+   "games": 2376,
+   "moves": 474707,
+   "seconds": 0.3946789000001445
+  },
+  {
+   "threads": 16,
+   "games": 2376,
+   "moves": 474707,
+   "seconds": 0.3029293999989022
+  }
+ ],
+ "prepare_seconds_per_world": 0.0003265495833337203
+}

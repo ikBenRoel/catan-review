@@ -1,0 +1,84 @@
+{
+ "reference_worlds": 4000,
+ "threads": 16,
+ "rust_review_seconds": [
+  46.88756704330444,
+  79.74221587181091,
+  30.719850301742554
+ ],
+ "python_review_seconds": 4742.1,
+ "against_reference": [
+  {
+   "name": "Python",
+   "options": 447,
+   "mean_difference": 0.001621537764994142,
+   "mean_difference_se": 0.0023562077878373083,
+   "mean_absolute_difference": 0.023478747203579422,
+   "rms_z": 0.986050599615487,
+   "share_over_2": 0.0447427293064877,
+   "share_over_3": 0.008948545861297539
+  },
+  {
+   "name": "Rust seed 1",
+   "options": 447,
+   "mean_difference": 0.0020154036167039533,
+   "mean_difference_se": 0.002205774232972066,
+   "mean_absolute_difference": 0.02029141032811335,
+   "rms_z": 0.9832533462466629,
+   "share_over_2": 0.049217002237136466,
+   "share_over_3": 0.011185682326621925
+  },
+  {
+   "name": "Rust seed 2",
+   "options": 447,
+   "mean_difference": -0.001644328592734632,
+   "mean_difference_se": 0.0020893868291457923,
+   "mean_absolute_difference": 0.022439890273782893,
+   "rms_z": 1.0110023024206876,
+   "share_over_2": 0.0447427293064877,
+   "share_over_3": 0.006711409395973154
+  },
+  {
+   "name": "Rust seed 3",
+   "options": 447,
+   "mean_difference": -0.00131524981357196,
+   "mean_difference_se": 0.0021688494828924895,
+   "mean_absolute_difference": 0.021714112602535425,
+   "rms_z": 0.947982893169049,
+   "share_over_2": 0.040268456375838924,
+   "share_over_3": 0.0022371364653243847
+  }
+ ],
+ "between_reviews": {
+  "Python / Rust seed 1": {
+   "decisions": 110,
+   "same_label": 0.5,
+   "equally_good_best": 0.8727272727272727
+  },
+  "Python / Rust seed 2": {
+   "decisions": 110,
+   "same_label": 0.6181818181818182,
+   "equally_good_best": 0.9090909090909091
+  },
+  "Python / Rust seed 3": {
+   "decisions": 110,
+   "same_label": 0.5454545454545454,
+   "equally_good_best": 0.9
+  },
+  "Rust seed 1 / seed 2": {
+   "decisions": 110,
+   "same_label": 0.5545454545454546,
+   "equally_good_best": 0.8909090909090909
+  },
+  "Rust seed 1 / seed 3": {
+   "decisions": 110,
+   "same_label": 0.6,
+   "equally_good_best": 0.9
+  },
+  "Rust seed 2 / seed 3": {
+   "decisions": 110,
+   "same_label": 0.5181818181818182,
+   "equally_good_best": 0.9272727272727272
+  }
+ }
+}

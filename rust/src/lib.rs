@@ -4,6 +4,7 @@ mod actions;
 mod apply;
 mod board;
 mod chance;
+mod pyorder;
 mod sim;
 mod snapshot;
 mod state;
@@ -93,6 +94,17 @@ impl Game {
         let state = &mut self.state;
         guard(|| state.apply(&action, result.as_deref(), &mut chance))?;
         used_up(&chance)
+    }
+
+    /// The moves in the order playouts see them (see pyorder.rs).
+    #[pyo3(signature = (process=0))]
+    fn actions_python_order(&self, process: u64) -> PyResult<Vec<Move>> {
+        guard(|| {
+            let mut out = Vec::new();
+            self.state.playable_actions(&mut out);
+            self.state.python_order(&mut out, process);
+            out.iter().map(to_move).collect()
+        })
     }
 
     fn winner(&self) -> Option<usize> {

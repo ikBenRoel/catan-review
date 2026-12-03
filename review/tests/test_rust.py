@@ -3,12 +3,14 @@
 
 import os
 import random
+import subprocess
 import sys
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir, "reference"))
+REFERENCE = os.path.join(os.path.dirname(__file__), os.pardir, "reference")
+sys.path.insert(0, REFERENCE)
 
 catan_rs = pytest.importorskip("catan_rs")
 
@@ -83,3 +85,10 @@ def test_review_runs_with_either_engine():
     assert [m["index"] for m in python] == [m["index"] for m in rust]
     assert rust and all(0 <= w <= 1 for m in rust for _, w in m["candidates"])
     assert [m["candidates"] for m in run("rust", 64)] == [m["candidates"] for m in rust]  # repeatable
+
+
+def test_playouts_break_ties_like_python():
+    """Road moves in the order the engine as it normally runs lists them; the
+    fixed order of canonical.py, if a test loaded it, is a different one."""
+    out = subprocess.run([sys.executable, "order.py", "--games", "20"], cwd=REFERENCE, capture_output=True, text=True, check=True).stdout
+    assert float(out.split("(")[1].split("%")[0]) > 99

@@ -23,7 +23,7 @@ pub struct Outcome {
 
 /// The value bot plays every seat until someone wins or ``turn_cap`` turns
 /// have passed.
-fn playout(state: &mut State, chance: &mut Chance, turn_cap: i32, actions: &mut Vec<Action>) -> Outcome {
+fn playout(state: &mut State, chance: &mut Chance, turn_cap: i32, process: u64, actions: &mut Vec<Action>) -> Outcome {
     let limit = state.num_turns + turn_cap;
     let mut moves = 0;
     loop {
@@ -33,6 +33,7 @@ fn playout(state: &mut State, chance: &mut Chance, turn_cap: i32, actions: &mut 
         }
         state.playable_actions(actions);
         assert!(!actions.is_empty(), "no moves");
+        state.python_order(actions, process);
         let action = state.decide(actions, chance);
         state.apply(&action, None, chance);
         moves += 1;
@@ -48,7 +49,7 @@ fn try_candidate(world: &World, candidate: &Action, turn_cap: i32, actions: &mut
     state.map = Arc::new((*world.state.map).clone());
     let mut chance = Chance::seeded(world.seed);
     state.apply(candidate, None, &mut chance);
-    playout(&mut state, &mut chance, turn_cap, actions)
+    playout(&mut state, &mut chance, turn_cap, world.seed, actions)
 }
 
 /// ``result[w][c]``: candidate ``c`` of world ``w``.

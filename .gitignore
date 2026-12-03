@@ -17,3 +17,4 @@ review/imports/
 rust/target/
 review/catan_rs.pyd
 review/catan_rs.so
+review/tune_pool.pkl

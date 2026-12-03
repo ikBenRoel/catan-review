@@ -61,6 +61,27 @@ Mijn schatting is 20 tot 50 keer per core. Dat is niet gemeten.
   ook onder.
 - **`home`.** Daar verandert niets zonder dat je dat vraagt.
 
+## Resultaten (3 december 2026)
+
+| # | Resultaat |
+|---|---|
+| 0 | 278 testposities. Python geeft bij dezelfde seed niet hetzelfde spel (45 van 48 spellen anders bij een andere hash seed); met vaste volgorde wel |
+| 1 | Alle testposities veld voor veld gelijk |
+| 2 | 5000 willekeurige spellen (8,1 miljoen stappen) en 32 opgeslagen spellen zonder verschil |
+| 3 | 556 botspellen: dezelfde zetten, 327.156 scores exact gelijk |
+| 4 | Ongeveer 700 keer sneller per core (gemeten terwijl de machine belast was) |
+| 5 | `build.py --engine rust` en keuze op de importpagina; alle tests slagen |
+| 6 | Review van 1v1 game 101: Python wijkt niet meer van de referentie af dan Rust zelf. Python 79 min op 16 workers, Rust gemiddeld 52 s op 16 threads |
+| 7 | Niet gedaan: na stap 6 lijkt het niet nodig |
+
+**Geleerd bij stap 6.** Welke van twee even goede zetten de bot neemt, verandert
+de winkansen sterk (bijvoorbeeld 15% tegen 28%). Met de vaste volgorde uit
+stap 0 slaagde stap 6 niet. De Rust-simulaties bootsen daarom de volgorde van
+gewone Python na (`rust/src/pyorder.rs`).
+
+**Nagebouwd, niet verbeterd.** Wordt een weg doorgesneden, dan kan Catanatron
+de langste weg (2 punten) geven aan een weg korter dan 5.
+
 ## Later, los hiervan
 
 - Zwakke opties vroeger laten vallen (`review/tune.py` meet dat).

@@ -2,8 +2,10 @@
 
 Catanatron lists some moves by walking a set. For sets holding strings or
 colors that order differs between Python processes, and the value bot takes the
-first of equally good moves. ``apply()`` sorts those lists. It changes which of
-two equal moves comes first, nothing else. The review itself does not use it.
+first of equally good moves. ``apply()`` sorts those lists, so that Rust and
+Python can be compared move by move. Which of two equal moves comes first changes
+win chances a lot, so neither the review nor the Rust playouts use this order
+(see rust/src/pyorder.rs).
 
 The order, which the Rust engine must follow:
   - road edges: by (lowest node, highest node)

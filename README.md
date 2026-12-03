@@ -29,7 +29,7 @@ same review.
 
 ```bash
 cd review
-../.venv/bin/python -m pytest -q tests                 # leak tests
+../.venv/bin/python -m pytest -q tests                 # leak and engine tests
 ../.venv/bin/python save_games.py 22                     # play + save a demo game
 ../.venv/bin/python build.py --game games/game_22.pkl --worlds 64 --out review_22.json
 cp review_22.json ../web/review.json                     # page reads web/review.json
@@ -74,6 +74,36 @@ draws, steals), plus the map and seating as a check: a file whose board or
 seats don't match its seed is refused rather than replayed wrongly. Games from
 other sources (e.g. Colonist) still need a converter to this format.
 
+## Rust engine
+
+The simulated games can be played by a Rust port of the parts of Catanatron
+they use (`rust/`, GPL-3.0 like Catanatron). Sampling the worlds, choosing the
+options and labelling stay in Python, which is also the fallback and the
+reference. It needs [Rust](https://rustup.rs) and, on Windows, the Visual
+Studio C++ tools.
+
+```bash
+.venv/Scripts/python rust/build.py        # Linux: .venv/bin/python
+```
+
+Then pick *Rust* under Advanced on the import page (restart the server first),
+or pass `--engine rust` to `build.py`.
+
+Of equally good moves the value bot takes the first, and which one comes first
+changes win chances a lot. Playouts therefore list moves the way the Python
+engine does (`rust/src/pyorder.rs`).
+
+Checks, from `review/reference/` after building:
+
+```bash
+python compare.py rules --games 5000   # same moves and same position, step by step
+python compare.py replay               # the saved games, from their logs
+python compare.py bot --worlds 2       # same values and same bot moves
+python order.py                        # Python's own road order, rebuilt
+python speed.py                        # speed per core and per thread
+python review_compare.py               # a whole review: Python against Rust
+```
+
 ## Files
 
 - `review/infoset.py`: builds the worlds a player could be in (the no-leak layer)
@@ -82,4 +112,5 @@ other sources (e.g. Colonist) still need a converter to this format.
 - `review/build.py`: replays a saved game (.pkl or game file) and writes the page data
 - `review/gamefile.py`: portable game files (export, import, checks)
 - `review/server.py`: serves the page, runs imported reviews in a queue
+- `rust/`: the Rust engine; `review/rust_bridge.py` connects it
 - `web/index.html`: the review page
