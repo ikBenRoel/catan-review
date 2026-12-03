@@ -46,6 +46,7 @@ pub struct Tile {
     pub nodes: Vec<u8>,
 }
 
+#[derive(Clone)]
 pub struct Map {
     pub edges: [(u8, u8); EDGES],
     /// Edges touching each node.

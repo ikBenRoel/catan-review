@@ -51,3 +51,15 @@ def test_value_bot_plays_the_same_games():
 
     for number in range(0, 278, 25):
         bot_game((number, 1))
+
+
+def test_playouts_do_not_depend_on_the_number_of_threads(positions):
+    jobs = []
+    for entry, game in positions[::20]:
+        world = sample_world(game, game.state.current_color(), random.Random(3))
+        mirror = catan_rs.Game(snapshot(world))
+        jobs.append((snapshot(world), mirror.actions()[:3], 7))
+    one = catan_rs.playouts(jobs, 250, 1)
+    assert one == catan_rs.playouts(jobs, 250, 4)
+    assert [len(r) for r in one] == [len(candidates) for _, candidates, _ in jobs]
+    assert any(winner >= 0 for r in one for winner, _ in r)

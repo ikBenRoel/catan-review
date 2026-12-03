@@ -4,6 +4,7 @@ mod actions;
 mod apply;
 mod board;
 mod chance;
+mod sim;
 mod snapshot;
 mod state;
 mod value;
@@ -121,7 +122,29 @@ impl Game {
     }
 }
 
+/// A sampled world: (snapshot, moves to compare, seed).
+type Job = (Snapshot, Vec<Move>, u64);
+
+/// Tries every candidate of every world and plays the game out with the value
+/// bot. Returns per world and candidate (winning seat or -1, moves played).
+#[pyfunction]
+fn playouts(py: Python<'_>, jobs: Vec<Job>, turn_cap: i32, threads: usize) -> PyResult<Vec<Vec<(i32, u32)>>> {
+    let mut worlds = Vec::with_capacity(jobs.len());
+    for (snapshot, candidates, seed) in &jobs {
+        let state = snapshot.to_state(None).map_err(PyValueError::new_err)?;
+        let candidates = candidates.iter().map(|m| from_move(&state, m)).collect::<PyResult<_>>()?;
+        worlds.push(sim::World { state, candidates, seed: *seed });
+    }
+    // other Python threads keep running meanwhile
+    let results = py.detach(|| guard(|| sim::run(&worlds, turn_cap, threads)))?;
+    Ok(results
+        .iter()
+        .map(|r| r.iter().map(|o| (o.winner.map_or(-1, |w| w as i32), o.moves)).collect())
+        .collect())
+}
+
 #[pymodule]
 fn catan_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<Game>()
+    m.add_class::<Game>()?;
+    m.add_function(wrap_pyfunction!(playouts, m)?)
 }
