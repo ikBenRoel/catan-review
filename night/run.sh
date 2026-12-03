@@ -3,6 +3,7 @@
 # night/STOP exists. Survives SSH drops when started via systemd-run (see README in NIGHT.md).
 # usage: night/run.sh [deadline, default "07:45 tomorrow"]
 cd "$(dirname "$0")/.."
+export PATH=$HOME/.cargo/bin:$PATH
 exec 9>night/.lock
 flock -n 9 || { echo "already running"; exit 1; }
 DEADLINE=$(date -d "${1:-07:45 tomorrow}" +%s)

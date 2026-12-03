@@ -27,7 +27,7 @@ is not written here, the next iteration doesn't know it happened.
   `web/review.json`. New output goes in new files.
 - Roel's taste: little text, every line must mean something; no decorative motion,
   no outlines on shapes, no gradients-and-glow "AI slop", no emoji icons.
-- Machine has 8 cores, shared with Home Assistant etc.: at most ONE heavy
+- Machine (Linux server "home") has 8 cores / 14 GB, shared with Home Assistant etc.: at most ONE heavy
   simulation job at a time (`workers` ≤ 7). Start long jobs with `nohup setsid ... &`,
   write their PID + log path under "Running jobs", and check them next iteration
   instead of waiting.
@@ -36,15 +36,34 @@ is not written here, the next iteration doesn't know it happened.
   **25 minutes**, don't run it: make it smaller (fewer games, fewer worlds,
   "main" decisions only, fewer candidates) until it fits, or skip it and note why.
 
-## Useful facts
+## Useful facts (updated 00:15 after pulling main — READ THIS)
 
-- Python: `~/catan-review/.venv/bin/python` (3.14). Engine: Catanatron (editable).
-- RED in demo games = ValueFunctionPlayer with epsilon 0.12 (`review/generate.py`),
-  i.e. nearly the SAME bot as the simulation policy → it naturally scores "Best" a
-  lot. BLUE = AlphaBeta. Main mode is `1v1` (15 VP).
-- A 1v1 review with 64 worlds, all decisions, 8 cores takes ~30 min.
-- Screenshot a page: `night/shot.sh v2/index.html /tmp/x.png 1400x900`, then Read the png.
-- Serve review page with import/export: `cd review && ../.venv/bin/python server.py`.
+- **main moved a lot** (12 commits pulled at 00:10, Roel works mostly on Windows in
+  `C:\Users\roelb\catan-review` and pushes). First read `README.md`, `app/README.md`,
+  `PLAN.md`, `BOT-ONDERZOEK.md`. Keep code cross-platform (Windows too).
+- Main mode is now `colonist` (Colonist ranked 1v1: 15 VP, discard only >9 cards,
+  friendly robber, balanced dice). The rules live in a patch on the `catanatron`
+  submodule (`patches/catanatron-colonist-rules.patch`, applied locally; never
+  commit inside `catanatron/`).
+- **Rust engine is built** here: `review/catan_rs.so` (rust/) and `review/catan_pl.so`
+  (PeterLP123 planner, the default suggestion bot). Cargo: `~/.cargo/bin` (add to PATH).
+  After changing Rust code: `.venv/bin/python rust/build.py`. Simulations are ~1,400
+  games/s now, so far more is possible within 25 minutes than before.
+- **The real UI is the review desk app**: `app/` (server: FastAPI + WebSocket,
+  `.venv/bin/python -m app.server` → http://127.0.0.1:8800; UI: React/TS in `app/ui/src`,
+  `cd app/ui && npm run build`). The old static page `web/` is legacy.
+- **Review logic exists twice**: `review/analyze.py` (build.py / old page) and
+  `app/server/analysis.py` (the app, e.g. line ~406 also does "Good → 0"). Engine
+  changes must land in the app's path too (preferably shared code, not a 3rd copy).
+- Tests: `cd review && ../.venv/bin/python -m pytest -q tests` (32, ~2.5 min) and
+  `.venv/bin/python -m pytest -q app/tests` (15). All passed at 00:15.
+- Suggestions: a bot (PeterLP123 v2 by default, `review/bots.py`) suggests a move at
+  each decision and joins the compared candidates. Win chances still come from
+  value-bot playouts.
+- Screenshot: `night/shot.sh http://127.0.0.1:8800/ /tmp/x.png 1400x900` (start the app
+  server first, kill it after; it starts analysing a game in the background = CPU).
+- Iteration 1 (on stale code) made E1 changes; they are parked in `git stash@{0}`
+  ("iter1 E1 on stale code"): look at them for ideas, re-do on the new code.
 
 ## Findings so far (first look, before the loop started)
 
@@ -85,16 +104,20 @@ is not written here, the next iteration doesn't know it happened.
 ## Backlog (pick the top open item; mark [~] while busy, [x] done + one line result)
 
 ### Goal 1 — engine
-- [~] E1. Store raw per-world results + candidate plans in review output (keep old fields working).
+- [ ] E1. Store raw per-world results + candidate plans in review output (keep old fields working).
 - [ ] E2. Turn plans: rank candidates by value after finishing own turn; best move shown as plan text ("Trade 4 Wool → Ore, then City on …"). Leak test for the plan.
-- [~] E3. Strength ladder data: save 1v1 games with RED = Random, VF eps 0.5, VF eps 0.12, AlphaBeta (≥3 games each), review them (32 worlds, raw data). Must fit in 25 min (see rules): e.g. 32 worlds, "main" decisions, fewer games; split over several jobs if needed.
+- [ ] E3. Strength ladder data: save `colonist`-mode games with RED = Random, VF eps 0.5, VF eps 0.12, AlphaBeta (≥3 games each), review them (32 worlds, raw data). Must fit in 25 min (see rules): e.g. 32 worlds, "main" decisions, fewer games; split over several jobs if needed.
 - [ ] E4. New accuracy: no "Good → 0" shortcut, Catan scale, chess.com-like aggregate. Tune on E3 data so stronger bots score clearly higher and lost games aren't automatically ~95. Write the results table here.
 - [ ] E5. Self-audit: look for other wrong suggestions (robber, discards, dev cards, trades, setup); fix or list.
-- [ ] E6. Re-review the demo games with the new engine into NEW files (web/games/*-v2.json).
+- [ ] E6. Re-review the demo games with the new engine into NEW files; make sure the app shows them.
 
-### Goal 2 — UI (build in `web/v2/`, leave `web/index.html` alone until the end)
-- [~] U1. Design brief (in this file, ≤15 lines): layout, type, palette, chess.com elements mapped to Catan (eval bar = win chance, move list with classification marks, accuracy per player, key moments, win-chance graph, best-move overlay on the board, "show best line").
-- [~] U2. Build web/v2/index.html reading the existing review JSON format (+ new fields when present).
+### Goal 2 — UI: rebuild the review desk UI (`app/ui`) from scratch
+(Roel: "forget everything so far". Keep the server API (`app/ui/src/api.ts`,
+`types.ts`) and features that matter (replay, win-chance line, decisions, suggestion,
+settings, import); redesign layout and look completely. Do it on the night branch;
+keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
+- [ ] U1. Design brief (in this file, ≤15 lines): layout, type, palette, chess.com elements mapped to Catan (eval bar = win chance, move list with classification marks, accuracy per player, key moments, win-chance graph, best-move overlay on the board, "show best line").
+- [ ] U2. Build the new UI in app/ui/src against the existing server API (+ new fields when present).
 - [ ] U3. Screenshot desktop 1400x900 + phone 390x844, critique against rules, fix. Repeat.
 - [ ] U4. Show plans / "what instead of ending the turn" once E2 data exists.
 
@@ -106,4 +129,10 @@ is not written here, the next iteration doesn't know it happened.
 (none)
 
 ## Log (newest last; one line per iteration: time, what was done, commit hash)
+
+- 23:45 — iteration 1 started on STALE code (main not pulled); stopped at 00:10 by the
+  lead session. Its E1 work → stash@{0}. Its design decisions above are kept.
+- 00:15 — lead: pulled main (12 commits: Rust engine, colonist rules, review desk app),
+  rebased night branch, installed Rust, built catan_rs + catan_pl, applied rules patch,
+  installed app deps, built UI; all tests pass. Backlog re-targeted (UI → app/ui).
 
