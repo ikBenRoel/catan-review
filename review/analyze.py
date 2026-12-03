@@ -119,7 +119,7 @@ def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=F
     jobs = [(game, viewer, candidates, rng.getrandbits(64)) for _ in range(n_worlds)]
     if workers > 1:
         if _pool is None:
-            _pool = multiprocessing.get_context("fork").Pool(workers)
+            _pool = multiprocessing.get_context("fork" if "fork" in multiprocessing.get_all_start_methods() else "spawn").Pool(workers)
         results = _pool.map(_one_world, jobs)
     else:
         results = map(_one_world, jobs)

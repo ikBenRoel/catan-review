@@ -327,6 +327,13 @@ class Handler(SimpleHTTPRequestHandler):
         return view
 
 
+def kill_tree(proc):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        os.killpg(proc.pid, signal.SIGTERM)
+
+
 def cancel(jid):
     with lock:
         job = next((j for j in jobs if j["id"] == jid), None)
@@ -340,7 +347,7 @@ def cancel(jid):
         proc = current["proc"] if current["id"] == jid else None
     if was_running and proc:
         try:
-            os.killpg(proc.pid, signal.SIGTERM)  # build.py and its worker pool
+            kill_tree(proc)  # build.py and its worker pool
         except ProcessLookupError:
             pass
     return {"ok": True}
@@ -364,7 +371,7 @@ def main():
         with lock:
             proc = current["proc"]
         if proc:
-            os.killpg(proc.pid, signal.SIGTERM)  # the job resumes from its checkpoint next start
+            kill_tree(proc)  # the job resumes from its checkpoint next start
 
 
 if __name__ == "__main__":

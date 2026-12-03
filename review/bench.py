@@ -103,7 +103,7 @@ def speed(points, pool, quick=False):
     # scaling with cores, 64 worlds
     cores = []
     for n in ((8,) if quick else (1, 2, 4, 8)):
-        with multiprocessing.get_context("fork").Pool(n) as p:
+        with multiprocessing.get_context("fork" if "fork" in multiprocessing.get_all_start_methods() else "spawn").Pool(n) as p:
             jobs = [(game, RED, cands, s) for s in range(8 if quick else 64)]
             t = time.perf_counter()
             p.map(_one_world, jobs)
@@ -273,7 +273,7 @@ def main():
     ap.add_argument("--checkpoint", default=None)
     args = ap.parse_args()
 
-    pool = multiprocessing.get_context("fork").Pool(8)
+    pool = multiprocessing.get_context("fork" if "fork" in multiprocessing.get_all_start_methods() else "spawn").Pool(8)
     t0 = time.time()
 
     # positions from games other than the demo, spread over types and phases
