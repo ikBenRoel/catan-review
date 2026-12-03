@@ -23,6 +23,7 @@ pub struct Snapshot {
     vps_to_win: i16,
     discard_limit: i16,
     friendly_robber: bool,
+    dice: Vec<i16>,
     players: Vec<Vec<i16>>,
     bank: Vec<i16>,
     deck: Vec<u32>,
@@ -113,6 +114,9 @@ impl Snapshot {
         s.vps_to_win = self.vps_to_win;
         s.discard_limit = self.discard_limit;
         s.friendly_robber = self.friendly_robber;
+        if !self.dice.is_empty() {
+            s.dice = Some(crate::dice::Dice::from_numbers(&self.dice, n)?);
+        }
         for i in 0..n {
             let f: &[i16; 29] = self.players[i].as_slice().try_into().map_err(|_| "bad snapshot: player fields")?;
             let p = &mut s.players[i];
@@ -190,6 +194,7 @@ impl Snapshot {
             vps_to_win: s.vps_to_win,
             discard_limit: s.discard_limit,
             friendly_robber: s.friendly_robber,
+            dice: s.dice.map_or_else(Vec::new, |d| d.to_numbers(n)),
             players: players
                 .iter()
                 .map(|p| {

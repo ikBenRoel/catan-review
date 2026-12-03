@@ -50,6 +50,22 @@ impl Chance {
         tape.pop_front().expect("the recorded chance outcomes ran out")
     }
 
+    /// Uniform in [0, 1); only for drawing, never from a tape.
+    pub fn fraction(&mut self) -> f64 {
+        match self {
+            Chance::Random(s) => (Self::next(s) >> 11) as f64 / (1u64 << 53) as f64,
+            Chance::Tape(_) => panic!("a tape holds outcomes, not fractions"),
+        }
+    }
+
+    /// Uniform in 0..n; only for drawing, never from a tape.
+    pub fn index(&mut self, n: u32) -> u32 {
+        match self {
+            Chance::Random(s) => Self::below(s, n),
+            Chance::Tape(_) => panic!("a tape holds outcomes, not indexes"),
+        }
+    }
+
     pub fn die(&mut self) -> u8 {
         match self {
             Chance::Random(s) => Self::below(s, 6) as u8 + 1,

@@ -212,7 +212,7 @@ impl State {
             let allowed = |a: &Action| {
                 self.map.tiles[a.value()[0] as usize].nodes.iter().all(|&n| {
                     let owner = self.building[n as usize];
-                    owner == NONE || owner as usize == seat || self.players[owner as usize].actual_vps >= 3
+                    owner == NONE || owner as usize == seat || self.players[owner as usize].vps >= 3
                 })
             };
             if out[start..].iter().any(allowed) {

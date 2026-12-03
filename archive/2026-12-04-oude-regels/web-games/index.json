@@ -1,0 +1,127 @@
+[
+ {
+  "id": "import-20261203-221229-1v1-game-121",
+  "file": "games/import-20261203-221229-1v1-game-121.json",
+  "label": "1v1 game 121",
+  "mode": "1v1",
+  "seed": 121,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221229-1v1-game-120",
+  "file": "games/import-20261203-221229-1v1-game-120.json",
+  "label": "1v1 game 120",
+  "mode": "1v1",
+  "seed": 120,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221228-1v1-game-119",
+  "file": "games/import-20261203-221228-1v1-game-119.json",
+  "label": "1v1 game 119",
+  "mode": "1v1",
+  "seed": 119,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221227-1v1-game-118",
+  "file": "games/import-20261203-221227-1v1-game-118.json",
+  "label": "1v1 game 118",
+  "mode": "1v1",
+  "seed": 118,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221227-1v1-game-117",
+  "file": "games/import-20261203-221227-1v1-game-117.json",
+  "label": "1v1 game 117",
+  "mode": "1v1",
+  "seed": 117,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221226-1v1-game-116",
+  "file": "games/import-20261203-221226-1v1-game-116.json",
+  "label": "1v1 game 116",
+  "mode": "1v1",
+  "seed": 116,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221225-1v1-game-115",
+  "file": "games/import-20261203-221225-1v1-game-115.json",
+  "label": "1v1 game 115",
+  "mode": "1v1",
+  "seed": 115,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221224-1v1-game-114",
+  "file": "games/import-20261203-221224-1v1-game-114.json",
+  "label": "1v1 game 114",
+  "mode": "1v1",
+  "seed": 114,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221223-1v1-game-113",
+  "file": "games/import-20261203-221223-1v1-game-113.json",
+  "label": "1v1 game 113",
+  "mode": "1v1",
+  "seed": 113,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-221223-1v1-game-112",
+  "file": "games/import-20261203-221223-1v1-game-112.json",
+  "label": "1v1 game 112",
+  "mode": "1v1",
+  "seed": 112,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-220927-1v1-game-101-fix-1024-werelden",
+  "file": "games/import-20261203-220927-1v1-game-101-fix-1024-werelden.json",
+  "label": "1v1 game 101 (fix, 1024 werelden)",
+  "mode": "1v1",
+  "seed": 101,
+  "imported": true
+ },
+ {
+  "id": "import-20261203-220927-1v1-game-103-fix-1024-werelden",
+  "file": "games/import-20261203-220927-1v1-game-103-fix-1024-werelden.json",
+  "label": "1v1 game 103 (fix, 1024 werelden)",
+  "mode": "1v1",
+  "seed": 103,
+  "imported": true
+ },
+ {
+  "id": "1v1-103-fix",
+  "file": "games/1v1-103-fix.json",
+  "label": "1 vs 1, first to 15 \u00b7 game 103 (met fix)",
+  "mode": "1v1",
+  "seed": 103
+ },
+ {
+  "id": "import-20261203-201335-1v1-game-101",
+  "file": "games/import-20261203-201335-1v1-game-101.json",
+  "label": "1v1 game 101",
+  "mode": "1v1",
+  "seed": 101,
+  "imported": true
+ },
+ {
+  "id": "1v1-103",
+  "file": "games/1v1-103.json",
+  "label": "1 vs 1, first to 15 \u00b7 game 103",
+  "mode": "1v1",
+  "seed": 103
+ },
+ {
+  "id": "4p-22",
+  "file": "games/4p-22.json",
+  "label": "4 players, first to 10 \u00b7 game 22 (first demo)",
+  "mode": "4p",
+  "seed": 22
+ }
+]

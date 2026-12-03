@@ -1,16 +1,9 @@
 [
  {
-  "id": "1v1-103",
-  "file": "games/1v1-103.json",
-  "label": "1 vs 1, first to 15 \u00b7 game 103",
-  "mode": "1v1",
-  "seed": 103
- },
- {
-  "id": "4p-22",
-  "file": "games/4p-22.json",
-  "label": "4 players, first to 10 \u00b7 game 22 (first demo)",
-  "mode": "4p",
-  "seed": 22
+  "id": "colonist-200",
+  "file": "games/colonist-200.json",
+  "label": "Colonist 1 vs 1 · game 200",
+  "mode": "colonist",
+  "seed": 200
  }
 ]

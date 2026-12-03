@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use crate::board::{Map, EDGES, NODES};
+use crate::dice::Dice;
 
 pub const MAX_PLAYERS: usize = 4;
 const MAX_COMPONENTS: usize = 32;
@@ -131,6 +132,8 @@ pub struct State {
     pub vps_to_win: i16,
     pub discard_limit: i16,
     pub friendly_robber: bool,
+    /// Balanced dice; None for ordinary dice.
+    pub dice: Option<Dice>,
     pub players: [Player; MAX_PLAYERS],
     pub bank: [i16; 5],
     /// Development cards left; the next one drawn is the last.
@@ -175,6 +178,7 @@ impl State {
             vps_to_win: 10,
             discard_limit: 7,
             friendly_robber: false,
+            dice: None,
             players: [Player::default(); MAX_PLAYERS],
             bank: [0; 5],
             deck: List::default(),

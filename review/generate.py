@@ -36,9 +36,16 @@ class TradingAlphaBeta(AlphaBetaPlayer):
         return super().decide(game, playable_actions)
 
 
-# Game modes. "4p" is the first demo (kept as is); "1v1" is the main mode
-# from now on: two players, first to 15 points.
+# Game modes. "colonist" is the main mode: the rules of Colonist's ranked
+# 1 vs 1. "1v1" (same, but Catanatron's default rules) and "4p" are older and
+# stay, so saved games keep replaying the way they were played.
 MODES = {
+    "colonist": {
+        "vps_to_win": 15,
+        "colors": [Color.RED, Color.BLUE],
+        "rules": {"discard_limit": 9, "friendly_robber": True, "dice_mode": "balanced"},
+        "trades": False,
+    },
     "4p": {"vps_to_win": 10, "colors": [Color.RED, Color.BLUE, Color.WHITE, Color.ORANGE]},
     "1v1": {"vps_to_win": 15, "colors": [Color.RED, Color.BLUE]},
 }
@@ -57,7 +64,8 @@ def make_players(mode="4p"):
 def new_game(seed, mode="4p"):
     """A fresh game for this seed and mode. Same seed and mode give the same
     map, seating and dev deck, so a saved log can be replayed on it."""
-    return Game(make_players(mode), seed=seed, vps_to_win=MODES[mode]["vps_to_win"])
+    spec = MODES[mode]
+    return Game(make_players(mode), seed=seed, vps_to_win=spec["vps_to_win"], **spec.get("rules", {}))
 
 
 def trade_offer(state, color, rng):
@@ -87,7 +95,8 @@ def play(seed, mode="4p"):
         color = s.current_color()
         key = (s.num_turns, color)
         if (
-            s.current_prompt == ActionPrompt.PLAY_TURN
+            MODES[mode].get("trades", True)
+            and s.current_prompt == ActionPrompt.PLAY_TURN
             and s.player_state[f"{player_key(s, color)}_HAS_ROLLED"]
             and not s.is_resolving_trade
             and key not in asked

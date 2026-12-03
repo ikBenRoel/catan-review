@@ -56,6 +56,24 @@ def map_snapshot(catan_map):
     }
 
 
+def dice_snapshot(state):
+    """The balanced dice as numbers, empty for ordinary dice: per total 2-12
+    which pairs are left (bit = first die), per total how often it was among the
+    last rolls, who has the seven streak and how long, the sevens per seat (-1:
+    has not rolled yet) and the last totals."""
+    c = state.dice_controller
+    if c is None:
+        return []
+    holder = c.seven_streak_count["player_color"]
+    return (
+        [sum(1 << a for a, _ in d.dice_pairs) for d in c.weighted_dice_deck]
+        + [d.recently_rolled_count for d in c.weighted_dice_deck]
+        + [-1 if holder is None else state.color_to_index[holder], c.seven_streak_count["streak_count"]]
+        + [c.total_sevens_rolled_by_player.get(color, -1) for color in state.colors]
+        + list(c.recent_rolls)
+    )
+
+
 def snapshot(game):
     state = game.state
     board = state.board
@@ -74,6 +92,7 @@ def snapshot(game):
         "vps_to_win": game.vps_to_win,
         "discard_limit": state.discard_limit,
         "friendly_robber": bool(state.friendly_robber),
+        "dice": dice_snapshot(state),
         "players": [[int(ps[f"P{i}_{f}"]) for f in FIELDS] for i in seats],
         "bank": list(state.resource_freqdeck),
         "deck": [DEVELOPMENT_CARDS.index(d) for d in state.development_listdeck],
@@ -175,6 +194,8 @@ class Recorder(random.Random):
         value = super().choice(seq)
         if value in RESOURCES:
             self.tape.append(RESOURCES.index(value))
+        elif type(value) is tuple and len(value) == 2:  # a roll of balanced dice
+            self.tape.extend(value)
         return value
 
     def take(self):

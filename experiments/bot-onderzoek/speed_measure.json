@@ -1,0 +1,66 @@
+{
+ "rust_1t": {
+  "games": 1000,
+  "games_per_s": 940.2170509873255,
+  "moves_per_s": 327475.7184247835,
+  "moves_per_game": 348.298,
+  "unfinished": 0,
+  "all_games_per_s": [
+   938.1972858147793,
+   940.2170509873255,
+   995.6472294426045
+  ]
+ },
+ "rust_8t": {
+  "games": 4000,
+  "games_per_s": 4895.734921408335,
+  "moves_per_s": 1701961.855614506,
+  "moves_per_game": 347.64175,
+  "unfinished": 0,
+  "all_games_per_s": [
+   4785.116564842115,
+   4895.734921408335,
+   5000.968937723125
+  ]
+ },
+ "rust_16t": {
+  "games": 4000,
+  "games_per_s": 7120.246545659588,
+  "moves_per_s": 2475294.9695645543,
+  "moves_per_game": 347.64175,
+  "unfinished": 0,
+  "all_games_per_s": [
+   6607.359012174891,
+   7120.246545659588,
+   7605.143967260008
+  ]
+ },
+ "python_value": {
+  "games": 12,
+  "s_per_game": 0.6882860916666687,
+  "ticks_per_game": 352.5,
+  "real_decisions_per_game": 211.16666666666666,
+  "ms_per_real_decision": 3.1556677190310265
+ },
+ "single_process_ms_value": {
+  "n": 56,
+  "mean": 3.75736607160044,
+  "median": 1.8929500001831912
+ },
+ "single_process_ms_ab2": {
+  "n": 56,
+  "mean": 48.49493214286277,
+  "median": 9.877899999992223
+ },
+ "single_process_ms_ab2_prune": {
+  "n": 56,
+  "mean": 18.93324464292943,
+  "median": 7.781349999277154
+ },
+ "python_features": {
+  "count": 614,
+  "ms_per_vector": 0.21020777777367686
+ },
+ "prepare_world_ms": 0.24747333332521115,
+ "rust_value_call_us_incl_python_overhead": 0.19282799999928102
+}

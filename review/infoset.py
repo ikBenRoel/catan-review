@@ -85,10 +85,22 @@ def sample_world(game, viewer, rng: random.Random):
             ps[f"{k}_{card}_IN_HAND"] = 0
         dev_counts[color] = count
     dev_pool.sort()
-    rng.shuffle(dev_pool)
+    # The game is still going, so no opponent can hold enough hidden victory
+    # point cards to have won already: deal again until that is true.
+    while True:
+        deck = list(dev_pool)
+        rng.shuffle(deck)
+        hands = {c: [deck.pop() for _ in range(dev_counts[c])] for c in keys}
+        if all(
+            ps[f"{k}_VICTORY_POINTS"] >= world.vps_to_win  # public: nothing to redeal
+            or ps[f"{k}_VICTORY_POINTS"] + hands[c].count(VICTORY_POINT) < world.vps_to_win
+            for c, k in keys.items()
+        ):
+            break
+    dev_pool = deck
     for color, k in keys.items():
-        for _ in range(dev_counts[color]):
-            ps[f"{k}_{dev_pool.pop()}_IN_HAND"] += 1
+        for card in hands[color]:
+            ps[f"{k}_{card}_IN_HAND"] += 1
         ps[f"{k}_ACTUAL_VICTORY_POINTS"] = (
             ps[f"{k}_VICTORY_POINTS"] + ps[f"{k}_{VICTORY_POINT}_IN_HAND"]
         )

@@ -95,7 +95,7 @@ impl State {
         let synergy = (2.0 - to_city - to_settlement) / 2.0;
 
         let cards = p.num_cards();
-        let discard = if cards > 7 { DISCARD_PENALTY } else { 0.0 };
+        let discard = if cards > self.discard_limit { DISCARD_PENALTY } else { 0.0 };
 
         let mut tiles = 0u32;
         for n in bits(self.own_nodes(seat) as u128) {

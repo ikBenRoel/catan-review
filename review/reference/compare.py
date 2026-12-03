@@ -104,7 +104,8 @@ def random_game(seed):
         seed=seed,
         vps_to_win=rng.choice((10, 15, 20)),
         discard_limit=rng.choice((7, 7, 9)),
-        friendly_robber=rng.random() < 0.15,
+        friendly_robber=rng.random() < 0.4,
+        dice_mode=rng.choice(("uniform", "balanced")),
     )
     chance = record(game, seed + 1)
     mirror = catan_rs.Game(snapshot(game))

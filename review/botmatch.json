@@ -1,0 +1,44 @@
+[
+ {
+  "pair": [
+   "contender",
+   "waardebot"
+  ],
+  "games": 400,
+  "unfinished": 0,
+  "win_rate": 0.4775,
+  "margin95": 0.048950362358209355,
+  "ms_per_decision": {
+   "contender": 4.837325890650556,
+   "waardebot": 4.804321023776373
+  }
+ },
+ {
+  "pair": [
+   "alphabeta",
+   "waardebot"
+  ],
+  "games": 400,
+  "unfinished": 0,
+  "win_rate": 0.5375,
+  "margin95": 0.04886199315418886,
+  "ms_per_decision": {
+   "alphabeta": 93.68666992040225,
+   "waardebot": 5.07518368916893
+  }
+ },
+ {
+  "pair": [
+   "alphabeta",
+   "contender"
+  ],
+  "games": 400,
+  "unfinished": 0,
+  "win_rate": 0.58,
+  "margin95": 0.04836873370267202,
+  "ms_per_decision": {
+   "alphabeta": 90.31011239907828,
+   "contender": 5.033136295207784
+  }
+ }
+]

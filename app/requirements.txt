@@ -1,0 +1,4 @@
+# Next to Catanatron (installed from ../catanatron/catanatron), in ../.venv
+fastapi
+uvicorn[standard]
+httpx   # only for the tests

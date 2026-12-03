@@ -4,6 +4,7 @@ mod actions;
 mod apply;
 mod board;
 mod chance;
+mod dice;
 mod pyorder;
 mod sim;
 mod snapshot;
@@ -109,6 +110,14 @@ impl Game {
 
     fn winner(&self) -> Option<usize> {
         self.state.winner()
+    }
+
+    /// Balanced dice: the relative odds of totals 2-12 for ``seat``'s next roll.
+    fn dice_weights(&self, seat: usize) -> PyResult<Vec<f64>> {
+        match &self.state.dice {
+            Some(d) if seat < self.state.num_players => Ok(d.weights(seat, self.state.num_players).to_vec()),
+            _ => Err(PyValueError::new_err("no balanced dice, or no such seat")),
+        }
     }
 
     /// The value function for the player in ``seat``.

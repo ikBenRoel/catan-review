@@ -159,3 +159,20 @@ def test_one_vs_one_to_15():
             b = sample_world(twin, VIEWER, random.Random(s))
             assert world_signature(a) == world_signature(b)
             assert a.vps_to_win == 15
+
+
+def test_sampled_worlds_are_never_already_won():
+    """A running game can't hide an opponent who already has enough points."""
+    import pickle
+
+    import generate
+
+    with open("games/1v1_103.pkl", "rb") as f:
+        records = pickle.load(f)["records"]
+    game = generate.new_game(103, "1v1")
+    for record in records[:-1]:
+        game.execute(record.action, validate_action=False, action_record=record)
+    assert game.winning_color() is None
+    viewer = records[-1].action.color
+    for seed in range(100):
+        assert sample_world(game, viewer, random.Random(seed)).winning_color() is None

@@ -1,0 +1,11 @@
+{
+ "bot": "rollout32",
+ "games": 400,
+ "unfinished": 0,
+ "win_rate": 0.865,
+ "margin95": 0.03348891010468988,
+ "ms_per_decision": 152.83022058347632,
+ "refused": 0,
+ "decisions": 32118,
+ "seconds": 325.09632325172424
+}

@@ -17,4 +17,10 @@ review/imports/
 rust/target/
 review/catan_rs.pyd
 review/catan_rs.so
+review/catan_pl.pyd
+review/catan_pl.so
+review/*.pyd.old
+third_party/catanatron_1v1/catan_rs/target/
 review/tune_pool.pkl
+archive/*/review-imports/
+app/ui/_old-ui/

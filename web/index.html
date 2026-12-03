@@ -427,8 +427,7 @@ let D, N, cur = -1, filter = "all", bound = false, base = 0.25;
 const momentAt = new Map();
 // Built-in list, used when games/index.json can't be read.
 let GAMES = [
-  { id: "1v1-103", file: "games/1v1-103.json", label: "1 vs 1, first to 15 · game 103" },
-  { id: "4p-22", file: "games/4p-22.json", label: "4 players, first to 10 · game 22 (first demo)" },
+  { id: "colonist-200", file: "games/colonist-200.json", label: "Colonist 1 vs 1 · game 200" },
 ];
 let gameIdx = 0;
 
@@ -492,7 +491,7 @@ let summ = null;
 let jobsTimer = null, lastJobs = [];
 const WORLD_STEPS = [8, 16, 32, 64, 128, 256, 512, 1024];
 // Rough cost of one simulated game, in core-seconds (measured on 1v1 games to 15).
-const SEC_PER_PLAYOUT = { "1v1": 0.55, "4p": 0.9 };
+const SEC_PER_PLAYOUT = { "colonist": 0.55, "1v1": 0.55, "4p": 0.9 };
 const RUST_SEC_PER_PLAYOUT = 0.0016, SEC_PER_WORLD = 0.0006;
 
 function api(path, body) {
@@ -556,7 +555,7 @@ function prepareGame(doc) {
 function fillForm(sm, def, cores) {
   const winner = sm.winner ? PNAME(sm.winner) : "nobody";
   $("gsum").innerHTML = [
-    [sm.mode === "1v1" ? "1 vs 1" : sm.colors.length + " players", `first to ${sm.vpsToWin}`],
+    [sm.mode === "colonist" ? "Colonist 1 vs 1" : sm.mode === "1v1" ? "1 vs 1" : sm.colors.length + " players", `first to ${sm.vpsToWin}`],
     [sm.turns, "turns"],
     [sm.actions, "actions"],
     [winner, "won, " + sm.colors.map(c => `${PNAME(c)} ${sm.finalVP[c]}`).join(" · ")],

@@ -1,0 +1,11 @@
+{
+ "bot": "planner2",
+ "games": 400,
+ "unfinished": 0,
+ "win_rate": 0.985,
+ "margin95": 0.011912140865520358,
+ "ms_per_decision": 22.206172333640133,
+ "refused": 0,
+ "decisions": 32216,
+ "seconds": 54.72233176231384
+}

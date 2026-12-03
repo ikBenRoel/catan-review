@@ -7,7 +7,7 @@ import generate
 from catanatron.state_functions import player_key
 from catanatron.models.enums import ActionType as T
 
-# usage: save_games.py MODE SEED [SEED ...]   (MODE is 4p or 1v1)
+# usage: save_games.py MODE SEED [SEED ...]   (MODE is colonist, 1v1 or 4p)
 mode = sys.argv[1]
 for seed in map(int, sys.argv[2:]):
     g = generate.play(seed, mode)

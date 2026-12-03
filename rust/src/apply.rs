@@ -57,9 +57,16 @@ impl State {
             }
             ROLL => {
                 self.players[c].has_rolled = true;
-                let (a, b) = match result {
-                    Some(r) => (r[0], r[1]),
-                    None => (chance.die() as i16, chance.die() as i16),
+                let players = self.num_players;
+                let (a, b) = match (result, &mut self.dice) {
+                    (Some(r), dice) => {
+                        if let Some(d) = dice {
+                            d.record(c, r[0], r[1]);
+                        }
+                        (r[0], r[1])
+                    }
+                    (None, Some(d)) => d.throw(c, players, chance),
+                    (None, None) => (chance.die() as i16, chance.die() as i16),
                 };
                 self.apply_roll((a + b) as i8);
             }

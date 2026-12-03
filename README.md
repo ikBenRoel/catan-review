@@ -25,6 +25,46 @@ same review.
   converter from that format to Catanatron is the next step. The demo uses a
   Catanatron bot game.
 
+## Rules
+
+The main mode, `colonist`, follows Colonist's ranked 1 vs 1: first to 15
+points, you discard on a 7 only with more than 9 cards, the friendly robber
+protects a player until they have a third *visible* point, and the dice are
+balanced. The balanced dice are an imitation (from PeterLP123/catanatron-1v1)
+that Colonist has not confirmed; trading between players is left out. The modes
+`1v1` and `4p` keep Catanatron's default rules, for older saved games. Reviews
+made before December 4, 2026 are in `archive/`.
+
+The rule changes sit in the `catanatron` submodule, which points to the
+original repository. They are kept here as a patch. After a fresh clone:
+
+```bash
+git submodule update --init
+git -C catanatron apply ../patches/catanatron-colonist-rules.patch
+```
+
+## Suggestion bots
+
+In the review desk (`app/`, Settings, "Bot that suggests a move") you choose who
+suggests a move at each of your decisions. Every bot only gets a sampled world,
+never the real game. Won against the value bot under the `colonist` rules, 400
+games, both colors on the same maps (`experiments/bot-onderzoek/colonist_match.py`):
+
+| Bot | Won | Time per decision, 16 processes at once |
+|---|---|---|
+| PeterLP123 v2 (default) | 98.5% ± 1.2 | 22 ms |
+| PeterLP123 v1 | 97.3% ± 1.6 | 5 ms |
+| Rollout 32 (uses the value bot as its opponent model) | 86.5% ± 3.3 | 153 ms |
+
+Rollout 128, AlphaBeta, the value bot and the contender can be chosen too; they
+were not measured under these rules. This says how strong a bot is against the
+value bot, not against people. The win chances of a review still come from games
+the value bot plays out, so they can disagree with a suggestion.
+
+The PeterLP123 bot is GPL-3.0-or-later code by Peter Prendergast, see
+`third_party/catanatron_1v1/NOTICE.md`. Build it once with
+`.venv/Scripts/python third_party/catanatron_1v1/build.py`.
+
 ## Run
 
 ```bash
