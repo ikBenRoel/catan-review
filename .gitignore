@@ -9,3 +9,6 @@ review/ck_*.pkl
 review/review_*.json
 review/bench_ck.json
 review/imports/
+
+# IDE
+.idea/
