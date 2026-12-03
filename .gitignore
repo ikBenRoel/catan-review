@@ -1,0 +1,11 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Build output, logs and checkpoints (re-created by build.py / bench.py)
+review/*.log
+review/ck_*.pkl
+review/review_*.json
+review/bench_ck.json
+review/imports/
