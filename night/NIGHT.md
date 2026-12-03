@@ -31,6 +31,10 @@ is not written here, the next iteration doesn't know it happened.
   simulation job at a time (`workers` ≤ 7). Start long jobs with `nohup setsid ... &`,
   write their PID + log path under "Running jobs", and check them next iteration
   instead of waiting.
+- **No hours-long simulations.** Estimate a job's run time BEFORE starting it
+  (e.g. time one decision or one game first). If it would take longer than
+  **25 minutes**, don't run it: make it smaller (fewer games, fewer worlds,
+  "main" decisions only, fewer candidates) until it fits, or skip it and note why.
 
 ## Useful facts
 
@@ -61,19 +65,36 @@ is not written here, the next iteration doesn't know it happened.
 - Idea: store raw per-world win/loss per candidate in the review data, so accuracy
   formulas can be re-tuned offline without re-simulating.
 
+## Design decisions (lead, iteration 1)
+
+- **E2 plans.** Candidate = first action; on a `sample_world`, execute it, then let the
+  viewer's policy continue while it is still the viewer's own PLAY_TURN, stopping at
+  END_TURN or any random event (dice, dev-card buy, robber steal). Rank candidates by
+  value_fn after that continuation (not 1-ply). Plan text = the action sequence
+  ("Trade 4 Wool → Ore, then City on …"). Candidate pool: all playable actions scored
+  this way (cap pool to ~30 by 1-ply prefilter + all trades + END_TURN if needed).
+- **E4 accuracy.** (a) loss_adj = max(0, loss − k·stderr) instead of Good→0 (selection
+  bias of the max); (b) per-move score = 100·exp(−loss_adj/s); (c) game accuracy =
+  mean of stakes-weighted mean and harmonic mean (chess.com style), stakes = spread of
+  candidate win rates, trivial decisions (stakes≈0) excluded. Tune k, s on E3 ladder so
+  Random ≪ VF0.5 < VF0.12, and record the table. Raw data (E1) makes this offline.
+- **Ordering.** E3 ladder reviews run with the pre-E2 candidate picker (E1 raw data
+  only) so the long job can start tonight; E4 tunes the formula on that; E6 re-reviews
+  demo games with the full engine.
+
 ## Backlog (pick the top open item; mark [~] while busy, [x] done + one line result)
 
 ### Goal 1 — engine
-- [ ] E1. Store raw per-world results + candidate plans in review output (keep old fields working).
+- [~] E1. Store raw per-world results + candidate plans in review output (keep old fields working).
 - [ ] E2. Turn plans: rank candidates by value after finishing own turn; best move shown as plan text ("Trade 4 Wool → Ore, then City on …"). Leak test for the plan.
-- [ ] E3. Strength ladder data: save 1v1 games with RED = Random, VF eps 0.5, VF eps 0.12, AlphaBeta (≥3 games each), review them (32 worlds, raw data). Long job → background.
+- [~] E3. Strength ladder data: save 1v1 games with RED = Random, VF eps 0.5, VF eps 0.12, AlphaBeta (≥3 games each), review them (32 worlds, raw data). Must fit in 25 min (see rules): e.g. 32 worlds, "main" decisions, fewer games; split over several jobs if needed.
 - [ ] E4. New accuracy: no "Good → 0" shortcut, Catan scale, chess.com-like aggregate. Tune on E3 data so stronger bots score clearly higher and lost games aren't automatically ~95. Write the results table here.
 - [ ] E5. Self-audit: look for other wrong suggestions (robber, discards, dev cards, trades, setup); fix or list.
 - [ ] E6. Re-review the demo games with the new engine into NEW files (web/games/*-v2.json).
 
 ### Goal 2 — UI (build in `web/v2/`, leave `web/index.html` alone until the end)
-- [ ] U1. Design brief (in this file, ≤15 lines): layout, type, palette, chess.com elements mapped to Catan (eval bar = win chance, move list with classification marks, accuracy per player, key moments, win-chance graph, best-move overlay on the board, "show best line").
-- [ ] U2. Build web/v2/index.html reading the existing review JSON format (+ new fields when present).
+- [~] U1. Design brief (in this file, ≤15 lines): layout, type, palette, chess.com elements mapped to Catan (eval bar = win chance, move list with classification marks, accuracy per player, key moments, win-chance graph, best-move overlay on the board, "show best line").
+- [~] U2. Build web/v2/index.html reading the existing review JSON format (+ new fields when present).
 - [ ] U3. Screenshot desktop 1400x900 + phone 390x844, critique against rules, fix. Repeat.
 - [ ] U4. Show plans / "what instead of ending the turn" once E2 data exists.
 
