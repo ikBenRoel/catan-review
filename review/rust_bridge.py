@@ -6,6 +6,8 @@ Players are seat numbers, resources and dev cards indexes in RESOURCES and
 DEVELOPMENT_CARDS, tiles indexes in the map's land tiles.
 """
 
+import random
+
 from catanatron.models.board import STATIC_GRAPH
 from catanatron.models.enums import (
     CITY,
@@ -31,6 +33,8 @@ FIELDS = (
     + [f"PLAYED_{d}" for d in DEVELOPMENT_CARDS]
 )
 LAND_EDGES = sorted(tuple(sorted(e)) for e in STATIC_GRAPH.subgraph(range(NUM_NODES)).edges())
+# In graph order: which half of a cut road network comes first depends on it.
+NEIGHBORS = [[n for n in STATIC_GRAPH.neighbors(v) if n < NUM_NODES] for v in range(NUM_NODES)]
 
 
 def _res(resource):
@@ -40,6 +44,7 @@ def _res(resource):
 def map_snapshot(catan_map):
     return {
         "edges": [(a, b) for a, b in LAND_EDGES],
+        "neighbors": NEIGHBORS,
         "tiles": [
             (_res(t.resource), t.number or 0, number_probability(t.number) if t.number else 0.0,
              list(t.nodes.values()))
@@ -136,3 +141,34 @@ def encode_result(record):
     if kind in (ActionType.MOVE_ROBBER, ActionType.DISCARD_RESOURCE):
         return [_res(result)]
     return None
+
+
+class Recorder(random.Random):
+    """A game's random stream that notes dice and stolen cards in ``tape``,
+    so Rust can be given the same outcomes."""
+
+    def __init__(self, seed):
+        super().__init__(seed)
+        self.tape = []
+
+    def randint(self, a, b):
+        value = super().randint(a, b)
+        self.tape.append(value)
+        return value
+
+    def choice(self, seq):
+        value = super().choice(seq)
+        if value in RESOURCES:
+            self.tape.append(RESOURCES.index(value))
+        return value
+
+    def take(self):
+        tape, self.tape = self.tape, []
+        return tape
+
+
+def record(game, seed):
+    """Gives ``game`` a recording random stream and returns it."""
+    recorder = Recorder(seed)
+    game.random = game.state.random = recorder
+    return recorder

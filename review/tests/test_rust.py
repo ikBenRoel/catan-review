@@ -30,3 +30,17 @@ def test_positions_transfer_field_by_field(positions):
             for key in expected:
                 assert got[key] == expected[key], (entry, key)
             assert got.keys() == expected.keys()
+
+
+def test_saved_games_replay_the_same():
+    from compare import replay_saved
+
+    for path in ("games/1v1_103.pkl", "games/game_22.pkl"):
+        replay_saved(path)
+
+
+def test_random_games_follow_the_same_rules():
+    from compare import random_game
+
+    for seed in range(20):
+        random_game(seed)

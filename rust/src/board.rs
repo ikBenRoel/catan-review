@@ -64,7 +64,7 @@ pub struct Map {
 }
 
 impl Map {
-    pub fn new(edges: &[(u8, u8)], tiles: Vec<Tile>, ports: Vec<(i8, u64)>) -> Result<Map, String> {
+    pub fn new(edges: &[(u8, u8)], order: &[Vec<u32>], tiles: Vec<Tile>, ports: Vec<(i8, u64)>) -> Result<Map, String> {
         let edges: [(u8, u8); EDGES] = edges.try_into().map_err(|_| "expected 72 land edges".to_string())?;
         let mut node_edges = [0u128; NODES];
         let mut neighbors = vec![Vec::new(); NODES];
@@ -75,8 +75,17 @@ impl Map {
             }
             for (x, y) in [(a, b), (b, a)] {
                 node_edges[x as usize] |= 1 << i;
-                neighbors[x as usize].push((y, i as u8));
                 neighbor_mask[x as usize] |= 1 << y;
+            }
+        }
+        if order.len() != NODES {
+            return Err("expected neighbours of 54 nodes".into());
+        }
+        for (x, list) in order.iter().enumerate() {
+            for &y in list {
+                let key = ((x as u32).min(y) as u8, (x as u32).max(y) as u8);
+                let i = edges.iter().position(|&e| e == key).ok_or("neighbour without an edge")?;
+                neighbors[x].push((y as u8, i as u8));
             }
         }
         let mut node_tiles = vec![Vec::new(); NODES];

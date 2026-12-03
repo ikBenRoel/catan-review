@@ -11,6 +11,7 @@ use crate::state::*;
 #[pyo3(from_item_all)]
 pub struct MapData {
     pub edges: Vec<(u8, u8)>,
+    pub neighbors: Vec<Vec<u32>>,
     pub tiles: Vec<(i8, i8, f64, Vec<u32>)>,
     pub ports: Vec<(i8, Vec<u32>)>,
 }
@@ -77,12 +78,13 @@ fn build_map(data: &MapData) -> Result<Map, String> {
         });
     }
     let ports = data.ports.iter().map(|(r, n)| Ok((*r, mask(n)?))).collect::<Result<_, String>>()?;
-    Map::new(&data.edges, tiles, ports)
+    Map::new(&data.edges, &data.neighbors, tiles, ports)
 }
 
 fn map_data(map: &Map) -> MapData {
     MapData {
         edges: map.edges.to_vec(),
+        neighbors: map.neighbors.iter().map(|l| l.iter().map(|&(n, _)| n as u32).collect()).collect(),
         tiles: map
             .tiles
             .iter()
