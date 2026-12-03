@@ -1,0 +1,62 @@
+{
+ "engine as is": [
+  {
+   "hashseed": "0",
+   "pickled": false,
+   "games": 48,
+   "different_moves": 0,
+   "different_winner": 0
+  },
+  {
+   "hashseed": "1",
+   "pickled": false,
+   "games": 48,
+   "different_moves": 45,
+   "different_winner": 5
+  },
+  {
+   "hashseed": "2",
+   "pickled": false,
+   "games": 48,
+   "different_moves": 37,
+   "different_winner": 3
+  },
+  {
+   "hashseed": "0",
+   "pickled": true,
+   "games": 48,
+   "different_moves": 0,
+   "different_winner": 0
+  }
+ ],
+ "canonical order": [
+  {
+   "hashseed": "0",
+   "pickled": false,
+   "games": 48,
+   "different_moves": 0,
+   "different_winner": 0
+  },
+  {
+   "hashseed": "1",
+   "pickled": false,
+   "games": 48,
+   "different_moves": 0,
+   "different_winner": 0
+  },
+  {
+   "hashseed": "2",
+   "pickled": false,
+   "games": 48,
+   "different_moves": 0,
+   "different_winner": 0
+  },
+  {
+   "hashseed": "0",
+   "pickled": true,
+   "games": 48,
+   "different_moves": 0,
+   "different_winner": 0
+  }
+ ]
+}
