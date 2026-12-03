@@ -70,7 +70,7 @@ Mijn schatting is 20 tot 50 keer per core. Dat is niet gemeten.
 | 2 | 5000 willekeurige spellen (8,1 miljoen stappen) en 32 opgeslagen spellen zonder verschil |
 | 3 | 556 botspellen: dezelfde zetten, 327.156 scores exact gelijk |
 | 4 | Ongeveer 700 keer sneller per core (gemeten terwijl de machine belast was) |
-| 5 | `build.py --engine rust` en keuze op de importpagina; alle tests slagen |
+| 5 | Keuze op de importpagina en `build.py --engine`; Rust is de standaard zodra het gebouwd is |
 | 6 | Review van 1v1 game 101: Python wijkt niet meer van de referentie af dan Rust zelf. Python 79 min op 16 workers, Rust gemiddeld 52 s op 16 threads |
 | 7 | Niet gedaan: na stap 6 lijkt het niet nodig |
 

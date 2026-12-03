@@ -10,6 +10,7 @@ Components reused from Catanatron: the rules engine, its value-function bot
 (as the policy every seat follows in simulations) and its candidate ranking.
 """
 
+import importlib.util
 import math
 import multiprocessing
 import random
@@ -114,6 +115,11 @@ _pool = None
 # Who plays the sampled worlds out: Catanatron, or its Rust port (rust/,
 # built with `python rust/build.py`). Worlds are sampled in Python either way.
 ENGINES = ("python", "rust")
+
+
+def default_engine():
+    """What reviews use unless told otherwise: Rust when it has been built."""
+    return "rust" if importlib.util.find_spec("catan_rs") else "python"
 
 
 def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=False, engine="python"):

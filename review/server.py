@@ -53,7 +53,7 @@ DEFAULTS = {
     "viewer": None,  # the importer picks; RED if it plays
     "analysisSeed": 1,
     "workers": CORES,
-    "engine": "python",
+    "engine": ENGINES[-1],  # Rust when it has been built
 }
 
 lock = threading.Lock()

@@ -86,8 +86,9 @@ Studio C++ tools.
 .venv/Scripts/python rust/build.py        # Linux: .venv/bin/python
 ```
 
-Then pick *Rust* under Advanced on the import page (restart the server first),
-or pass `--engine rust` to `build.py`.
+Once built (restart a running server), reviews use Rust by default. To use
+Python instead, pick it under Advanced on the import page, or pass
+`--engine python` to `build.py`. Without the build everything runs on Python.
 
 Of equally good moves the value bot takes the first, and which one comes first
 changes win chances a lot. Playouts therefore list moves the way the Python
