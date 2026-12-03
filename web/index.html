@@ -1,0 +1,1193 @@
+<title>Catan Game Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: chess-style review desk. Win-chance bar | board + timeline | review panel. Stacks on phones. */
+:root {
+  --bg: #eef2f3;
+  --surface: #ffffff;
+  --surface-2: #f5f8f9;
+  --fg: #172126;
+  --muted: #5a6a72;
+  --line: #d8e0e3;
+  --accent: #17708f;
+  --sea: #2e7ea0;
+  --sea-deep: #23688a;
+  --best: #2f9a57;
+  --good: #6aa04e;
+  --inacc: #c99412;
+  --mistake: #dd6a24;
+  --blunder: #d03a3a;
+  --decided: #8b979d;
+  --bar-you: #c8453a;
+  --bar-rest: #2b343a;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1518; --surface: #172025; --surface-2: #1c262c; --fg: #e4ebee; --muted: #93a4ac;
+    --line: #2a363c; --accent: #4fb2d3; --sea: #1d5a75; --sea-deep: #174a61;
+    --bar-rest: #e4ebee; --decided: #74838a; --series-1: #338ced; --series-2: #e76624; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1518; --surface: #172025; --surface-2: #1c262c; --fg: #e4ebee; --muted: #93a4ac;
+  --line: #2a363c; --accent: #4fb2d3; --sea: #1d5a75; --sea-deep: #174a61;
+  --bar-rest: #e4ebee; --decided: #74838a; --series-1: #338ced; --series-2: #e76624; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+button { font: inherit; color: inherit; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 16px; }
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; }
+header.top h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+header.top p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+.demo-tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+
+.desk { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(320px, 400px); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .desk { grid-template-columns: 26px minmax(0, 1fr); } .panel { grid-column: 1 / -1; } }
+
+/* win-chance bar */
+.evalbar { position: sticky; top: 12px; height: min(640px, 78vh); border-radius: 6px; overflow: hidden; background: var(--bar-rest); display: flex; flex-direction: column-reverse; border: 1px solid var(--line); }
+.evalbar .you { background: var(--bar-you); transition: height .35s ease; }
+.evalbar .v { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 11px; font-weight: 600; color: #fff; }
+.evalbar-wrap { position: relative; }
+@media (prefers-reduced-motion: reduce) { .evalbar .you { transition: none; } }
+
+.stage { display: grid; gap: 12px; min-width: 0; }
+.boardbox { background: var(--sea); border-radius: 10px; position: relative; overflow: hidden; }
+.boardbox svg { display: block; width: 100%; height: auto; max-height: 640px; }
+.dice { position: absolute; top: 10px; left: 12px; display: flex; gap: 6px; align-items: center; color: #fff; font-weight: 600; font-size: 13px; }
+.die { width: 26px; height: 26px; background: #fbf8f0; border-radius: 6px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 3px; box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.die i { width: 5px; height: 5px; border-radius: 50%; background: #1d2326; place-self: center; }
+.lastmove { position: absolute; left: 12px; right: 12px; bottom: 10px; color: #fff; font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls button { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.controls button:hover { border-color: var(--accent); }
+.controls .pos { margin-left: auto; color: var(--muted); font-size: 13px; }
+.controls .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+:root[data-theme="dark"] .controls .primary { color: #0f1518; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .controls .primary { color: #0f1518; } }
+
+.graph { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 6px; }
+.graph h3 { font-size: 14px; font-weight: 600; font-family: var(--font-body); margin-bottom: 4px; display: flex; justify-content: space-between; color: var(--muted); }
+.graph svg { width: 100%; height: 150px; display: block; cursor: pointer; }
+
+.players { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.pl { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
+.pl.turn { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pl .name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.pl .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.45); flex: none; }
+.pl .vp { margin-left: auto; font-family: var(--font-display); font-size: 20px; font-weight: 800; }
+.pl .stats { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.pl .badge { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--fg); }
+.hand { display: flex; flex-wrap: wrap; gap: 4px; }
+.card { font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #fff; font-weight: 600; }
+
+/* review panel */
+.panel { display: grid; gap: 12px; min-width: 0; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.summary { display: grid; gap: 12px; }
+.acc-row { display: flex; align-items: center; gap: 14px; }
+.acc { font-family: var(--font-display); font-size: 44px; font-weight: 800; line-height: 1; }
+.acc-row small { color: var(--muted); display: block; }
+.counts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.count { border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px; text-align: center; cursor: pointer; background: var(--surface); }
+.count[aria-pressed="true"] { border-color: var(--fg); }
+.count b { display: block; font-size: 18px; font-family: var(--font-display); }
+.count span { font-size: 11px; color: var(--muted); }
+
+.mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 12px; flex: none; }
+.mark.Best { background: var(--best); } .mark.Good { background: var(--good); } .mark.Inaccuracy { background: var(--inacc); }
+.mark.Mistake { background: var(--mistake); } .mark.Blunder { background: var(--blunder); } .mark.Decided { background: var(--decided); }
+.t-Best { color: var(--best); } .t-Good { color: var(--good); } .t-Inaccuracy { color: var(--inacc); } .t-Mistake { color: var(--mistake); } .t-Blunder { color: var(--blunder); } .t-Decided { color: var(--decided); }
+
+.moment h2 { font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.moment .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.cmp { display: grid; gap: 8px; margin-top: 12px; }
+.cmp .row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.cmp .row .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.cmp .row .w { font-weight: 600; }
+.why { margin: 12px 0 0; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; font-size: 13px; }
+.alts { margin-top: 12px; display: grid; gap: 6px; }
+.alts h3 { font-family: var(--font-body); font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.alt { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; font-size: 12px; align-items: center; }
+.alt .lbl { position: relative; padding: 4px 8px; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.alt .lbl i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.alt .lbl span { position: relative; }
+.alt.played .lbl { box-shadow: inset 0 0 0 1.5px var(--fg); }
+.alt .p { text-align: right; }
+
+.list-head { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.list { max-height: 420px; overflow-y: auto; display: grid; gap: 2px; margin: 0 -6px; }
+.item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px; border-radius: 6px; cursor: pointer; background: none; border: 0; text-align: left; width: 100%; }
+.item:hover { background: var(--surface-2); }
+.item.on { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }
+.item .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.item .tn { color: var(--muted); font-size: 11px; display: block; }
+.item .wv { font-size: 12px; color: var(--muted); }
+.tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.tab { border: 0; background: none; padding: 6px 10px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 600; }
+.tab[aria-selected="true"] { color: var(--fg); border-color: var(--accent); }
+.log { max-height: 420px; overflow-y: auto; font-size: 13px; display: grid; gap: 1px; margin: 0 -6px; }
+.log button { all: unset; display: flex; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+.log button:hover { background: var(--surface-2); }
+.log button.on { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }
+.log .tn { color: var(--muted); width: 30px; flex: none; font-size: 11px; padding-top: 2px; }
+.log .turnrow { color: var(--muted); font-size: 11px; padding: 6px 6px 2px; text-transform: uppercase; letter-spacing: .06em; }
+
+.views { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pick { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.pick select { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 70vw; }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+.seg button { border: 0; background: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 600; }
+.seg button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
+.demo-note { margin: -8px 0 0; font-size: 12px; color: var(--muted); }
+
+/* speed & accuracy view */
+.bench { display: grid; gap: 16px; }
+.bench .lead { max-width: 75ch; color: var(--muted); margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; }
+.kpi b { font-family: var(--font-display); font-size: 28px; font-weight: 800; line-height: 1.1; }
+.kpi span { color: var(--muted); font-size: 12px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; min-width: 0; position: relative; }
+.chart h3 { font-size: 16px; font-weight: 700; }
+.chart p { margin: 0; color: var(--muted); font-size: 13px; max-width: 65ch; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.chart .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -120%); z-index: 2; }
+.findings { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.findings h2 { font-size: 20px; margin-bottom: 8px; }
+.findings ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 80ch; }
+.tablewrap { overflow-x: auto; }
+table.data { border-collapse: collapse; font-size: 13px; width: 100%; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.data th:first-child, table.data td:first-child { text-align: left; }
+table.data th { color: var(--muted); font-weight: 600; font-size: 12px; }
+
+details.how { font-size: 13px; }
+details.how summary { cursor: pointer; font-weight: 600; }
+details.how p, details.how ul { color: var(--muted); margin: 8px 0 0; }
+details.how ul { padding-left: 18px; }
+.loading { padding: 40px; text-align: center; color: var(--muted); }
+kbd { font: 11px var(--font-body); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+
+/* import / export */
+.hbtn { font: inherit; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; color: var(--fg); font-weight: 600; }
+.hbtn:hover { border-color: var(--accent); }
+.hbtn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hbtn:disabled { opacity: .5; cursor: default; }
+.hbtn .badge-n { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; }
+.menu { position: relative; }
+.menu summary { list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu .pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px; display: grid; min-width: 260px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+.menu .pop button { all: unset; padding: 8px 10px; border-radius: 6px; cursor: pointer; display: grid; gap: 1px; }
+.menu .pop button:hover, .menu .pop button:focus-visible { background: var(--surface-2); }
+.menu .pop small { color: var(--muted); font-size: 12px; }
+dialog.imp { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--fg); }
+dialog.imp::backdrop { background: rgba(10, 16, 20, .45); }
+.imp-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.imp-head h2 { font-size: 20px; }
+.imp-body { padding: 16px 20px 20px; display: grid; gap: 16px; }
+.x { border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--muted); line-height: 1; }
+.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); cursor: pointer; display: grid; gap: 6px; }
+.drop.over, .drop:hover { border-color: var(--accent); color: var(--fg); }
+.drop strong { color: var(--fg); }
+.msg { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.msg.err { background: color-mix(in srgb, var(--blunder) 14%, transparent); color: var(--fg); }
+.gsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.gsum div { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+.gsum b { display: block; font-family: var(--font-display); font-size: 18px; }
+.gsum span { font-size: 12px; color: var(--muted); }
+fieldset.set { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; display: grid; gap: 12px; }
+fieldset.set legend { font-weight: 700; padding: 0 6px; font-family: var(--font-display); font-size: 15px; }
+.field { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+.field > label, .field > .lab { font-weight: 600; font-size: 13px; }
+.field .hint { grid-column: 2; color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) { .field { grid-template-columns: 1fr; } .field .hint { grid-column: 1; } }
+.field input[type=number], .field input[type=text] { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 110px; }
+.field input[type=text] { width: 100%; }
+.field input[type=range] { width: 100%; accent-color: var(--accent); }
+.rangebox { display: grid; grid-template-columns: minmax(0, 1fr) 80px; gap: 10px; align-items: center; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opts label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 13px; }
+.opts label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.opts input { accent-color: var(--accent); margin: 0; }
+.opts .dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.45); }
+.cost { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.cost .muted { color: var(--muted); }
+details.adv summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+details.adv[open] summary { margin-bottom: 12px; }
+details.adv > div { display: grid; gap: 12px; }
+.jobs { display: grid; gap: 8px; }
+.jobs h3 { font-size: 15px; }
+.job { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.job .top { display: flex; gap: 10px; align-items: center; }
+.job .top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job .st { font-size: 12px; color: var(--muted); }
+.job .bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.job .bar i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.job pre { margin: 0; font-size: 11px; white-space: pre-wrap; color: var(--muted); }
+.job .small { font-size: 12px; padding: 4px 10px; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Catan Game Review</h1>
+      <p id="subtitle">Loading the game…</p>
+    </div>
+    <div class="views">
+      <label class="pick" for="gamePick">Game
+        <select id="gamePick"></select>
+      </label>
+      <button class="hbtn" id="bImport" title="Import a game or a review">Import<span class="badge-n num" id="jobBadge" hidden></span></button>
+      <details class="menu" id="expMenu">
+        <summary class="hbtn" title="Download the game or the review">Export</summary>
+        <div class="pop">
+          <button id="expGame"><span>Game file (.json)</span><small>The game itself, to review again with other settings</small></button>
+          <button id="expReview"><span>Full review (.json)</span><small>Everything on this page, to open elsewhere without reviewing again</small></button>
+        </div>
+      </details>
+      <div class="seg" role="tablist" aria-label="View">
+        <button role="tab" id="vReview" aria-selected="true">Game review</button>
+        <button role="tab" id="vBench" aria-selected="false">Speed &amp; accuracy</button>
+      </div>
+    </div>
+  </header>
+  <p class="demo-note" id="demoNote">Demo: a bot game in Catanatron. You play Red, a bot that sometimes makes random moves.</p>
+
+  <div class="desk" id="desk" hidden>
+    <div class="evalbar-wrap"><div class="evalbar" id="evalbar" title="Your estimated chance to win"><div class="you" id="evalYou"></div><div class="v num" id="evalV"></div></div></div>
+
+    <div class="stage">
+      <div class="boardbox">
+        <svg id="board" role="img" aria-label="Catan board at the selected moment"></svg>
+        <div class="dice" id="dice"></div>
+        <div class="lastmove" id="lastmove"></div>
+      </div>
+      <div class="controls">
+        <button id="bStart" title="Start of the game">⏮</button>
+        <button id="bPrev" title="Previous action (←)">◀</button>
+        <button id="bNext" title="Next action (→)">▶</button>
+        <button id="bEnd" title="End of the game">⏭</button>
+        <button id="bPrevD" title="Previous decision (↑)">Previous decision</button>
+        <button id="bNextD" class="primary" title="Next decision (↓)">Next decision</button>
+        <span class="pos num" id="pos"></span>
+      </div>
+      <div class="graph">
+        <h3><span>Your chance to win, decision by decision</span><span class="num" id="graphNote"></span></h3>
+        <svg id="graph" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="players" id="players"></div>
+    </div>
+
+    <aside class="panel">
+      <div class="box summary">
+        <div class="acc-row">
+          <div class="acc num" id="acc">–</div>
+          <div><strong>Accuracy</strong><small id="accNote"></small></div>
+        </div>
+        <div class="counts" id="counts"></div>
+      </div>
+
+      <div class="box moment" id="moment"></div>
+
+      <div class="box">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" id="tabD" aria-selected="true">Your decisions</button>
+          <button class="tab" role="tab" id="tabL" aria-selected="false">Game log</button>
+        </div>
+        <div id="paneD">
+          <div class="list-head" id="filters"></div>
+          <div class="list" id="list"></div>
+        </div>
+        <div id="paneL" hidden><div class="log" id="log"></div></div>
+      </div>
+
+      <div class="box">
+        <details class="how">
+          <summary>How the review works</summary>
+          <p>At each of your decisions the engine plays the game out many times from that moment, once for every option worth considering. The option that wins most often is marked as best.</p>
+          <ul>
+            <li><strong>Only what you could see.</strong> Your hand, the board, how many cards each player held, and the bank. Opponents' hidden cards, the order of the development deck and all future dice are shuffled again in every simulation, so a move is never judged on information you didn't have.</li>
+            <li><strong>Luck isn't a mistake.</strong> Every option is played in the same simulated worlds with the same dice, and a move is only called an inaccuracy or worse when the gap is bigger than the noise.</li>
+            <li><strong>Decided</strong> means no option won in any simulation: the game was out of reach (or already won) at that point.</li>
+          </ul>
+          <p id="howNote"></p>
+        </details>
+      </div>
+    </aside>
+  </div>
+
+<dialog class="imp" id="imp" aria-labelledby="impTitle">
+  <div class="imp-head"><h2 id="impTitle">Import</h2><button class="x" id="impClose" aria-label="Close">×</button></div>
+  <div class="imp-body">
+    <label class="drop" id="drop" tabindex="0">
+      <strong>Choose a file or drop it here</strong>
+      <span>A game file (exported here or made with <code>gamefile.py export</code>) to review it, or a full review file to open it straight away.</span>
+      <input type="file" id="impFile" accept=".json,application/json" hidden>
+    </label>
+    <div id="impMsg" hidden></div>
+    <form id="impForm" hidden>
+      <div class="gsum" id="gsum"></div>
+      <fieldset class="set">
+        <legend>Game</legend>
+        <div class="field"><label for="sName">Name</label><input type="text" id="sName" maxlength="80"></div>
+        <div class="field"><span class="lab">Player to review</span><div class="opts" id="sViewer"></div>
+          <span class="hint">The review only uses what this player could see.</span></div>
+        <div class="field"><span class="lab">Decisions</span><div class="opts">
+            <label><input type="radio" name="dec" value="all" checked>All decisions</label>
+            <label><input type="radio" name="dec" value="main">Main decisions only</label></div>
+          <span class="hint">Main skips roads, discards and placing the first road; faster, less complete.</span></div>
+      </fieldset>
+      <fieldset class="set">
+        <legend>Method</legend>
+        <div class="field"><span class="lab">How many worlds</span><div class="opts">
+            <label><input type="radio" name="method" value="adaptive">Adaptive</label>
+            <label><input type="radio" name="method" value="fixed">Fixed</label></div>
+          <span class="hint" id="methodHint"></span></div>
+        <div id="fixedBox" class="field"><label for="sWorlds">Worlds per decision</label>
+          <div class="rangebox"><input type="range" id="sWorldsR" min="0" max="7" step="1"><input type="number" id="sWorlds" min="2" max="2048"></div>
+          <span class="hint">More worlds: less noise, longer review. 64 is a good default.</span></div>
+        <div id="adaBox" style="display:grid;gap:12px">
+          <div class="field"><label for="aStart">Start with</label><input type="number" id="aStart" min="2" max="2048"><span class="hint">Worlds every decision gets.</span></div>
+          <div class="field"><label for="aStep">Add per round</label><input type="number" id="aStep" min="1" max="2048"><span class="hint">Worlds added while the best move is unclear.</span></div>
+          <div class="field"><label for="aCap">At most</label><input type="number" id="aCap" min="2" max="4096"><span class="hint">Upper limit per decision.</span></div>
+          <div class="field"><label for="aZ">Certainty</label><div class="rangebox"><input type="range" id="aZR" min="1" max="4" step="0.5"><input type="number" id="aZ" min="0.5" max="5" step="0.5"></div>
+            <span class="hint">Stop when the leading move is this many standard errors ahead of the next. 2 ≈ 95% sure.</span></div>
+        </div>
+        <div class="field"><label for="sCands">Options per decision</label><input type="number" id="sCands" min="2" max="12">
+          <span class="hint">The most promising moves compared at each decision (your move is always included).</span></div>
+      </fieldset>
+      <details class="adv">
+        <summary>Advanced</summary>
+        <div>
+          <div class="field"><label for="sWorkers">Cores</label><div class="rangebox"><input type="range" id="sWorkersR" min="1" step="1"><input type="number" id="sWorkers" min="1"></div>
+            <span class="hint" id="coresHint"></span></div>
+          <div class="field"><label for="sSeed">Analysis seed</label><input type="number" id="sSeed" min="0">
+            <span class="hint">Which simulated worlds are drawn. The same seed and settings give the same review.</span></div>
+        </div>
+      </details>
+      <div class="cost"><span id="costTxt"></span><button class="hbtn primary" id="impStart" type="submit">Start review</button></div>
+    </form>
+    <div class="jobs" id="jobs" hidden></div>
+  </div>
+</dialog>
+  <section class="bench" id="bench" hidden></section>
+  <div class="loading" id="loading">Loading the review…</div>
+</div>
+
+<script>
+(() => {
+const LABELS = ["Best", "Good", "Inaccuracy", "Mistake", "Blunder"];
+const SYMBOL = { Best: "★", Good: "✓", Inaccuracy: "?!", Mistake: "?", Blunder: "??", Decided: "–" };
+const RES = {
+  WOOD: { name: "Lumber", fill: "#3f7a3a", card: "#3f7a3a" },
+  BRICK: { name: "Brick", fill: "#b5573a", card: "#b5573a" },
+  SHEEP: { name: "Wool", fill: "#93c15a", card: "#6f9e3a" },
+  WHEAT: { name: "Grain", fill: "#e2b33c", card: "#c4951f" },
+  ORE: { name: "Ore", fill: "#8a949b", card: "#6c767d" },
+};
+const DESERT = "#d9c48f";
+const PCOL = { RED: "#d2453a", BLUE: "#3768cf", WHITE: "#f4f2ea", ORANGE: "#ea8a25" };
+const PNAME = c => c.charAt(0) + c.slice(1).toLowerCase();
+const S = 50;
+const SQ3 = Math.sqrt(3);
+const $ = id => document.getElementById(id);
+const pct = w => Math.round(w * 100) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let BOX = null;
+let D, N, cur = -1, filter = "all", bound = false, base = 0.25;
+const momentAt = new Map();
+// Built-in list, used when games/index.json can't be read.
+let GAMES = [
+  { id: "1v1-103", file: "games/1v1-103.json", label: "1 vs 1, first to 15 · game 103" },
+  { id: "4p-22", file: "games/4p-22.json", label: "4 players, first to 10 · game 22 (first demo)" },
+];
+let gameIdx = 0;
+
+function fillPicker() {
+  $("gamePick").innerHTML = GAMES.map((g, k) => `<option value="${k}">${esc(g.label)}${g.local ? " (opened from file)" : ""}</option>`).join("");
+  $("gamePick").value = gameIdx;
+}
+function refreshGames(selectId) {
+  return fetch("games/index.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null).then(list => {
+    if (Array.isArray(list) && list.length) {
+      const local = GAMES.filter(g => g.local);
+      const curId = GAMES[gameIdx] && GAMES[gameIdx].id;
+      GAMES = [...list, ...local];
+      const want = selectId || curId;
+      const k = GAMES.findIndex(g => g.id === want);
+      gameIdx = k >= 0 ? k : 0;
+    }
+    fillPicker();
+  });
+}
+$("gamePick").onchange = e => loadGame(+e.target.value);
+$("vReview").onclick = () => view(false);
+$("vBench").onclick = () => view(true);
+function view(bench) {
+  $("vReview").setAttribute("aria-selected", !bench); $("vBench").setAttribute("aria-selected", bench);
+  $("bench").hidden = !bench; $("desk").hidden = bench || !D; $("demoNote").hidden = bench;
+  $("gamePick").closest(".pick").hidden = bench;
+  if (bench) loadBench();
+}
+function loadGame(k) {
+  gameIdx = k; $("gamePick").value = k;
+  const g = GAMES[k];
+  if (g.data) { init(g.data); return; }
+  $("loading").hidden = false; $("loading").textContent = "Loading the review…"; $("desk").hidden = true;
+  fetch(g.file, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(init).catch(e => {
+    $("loading").textContent = "The review data couldn't be loaded (" + e.message + "). Reload the page to try again.";
+  });
+}
+refreshGames().then(() => loadGame(gameIdx));
+
+/* ---------- export ---------- */
+function download(name, obj) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const fileBase = () => (D && (D.meta.name || `${D.meta.mode}-${D.meta.seed}`) || "game").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+$("expGame").onclick = () => {
+  $("expMenu").open = false;
+  if (!D || !D.game) { alert("This review doesn't contain its game, so it can't be exported as a game file. Export the full review instead."); return; }
+  download(fileBase() + ".game.json", D.game);
+};
+$("expReview").onclick = () => { $("expMenu").open = false; if (D) download(fileBase() + ".review.json", D); };
+document.addEventListener("click", e => { if (!$("expMenu").contains(e.target)) $("expMenu").open = false; });
+
+/* ---------- import ---------- */
+let SERVER = null;      // /api/status, or null when the page is served without server.py
+let pendingGame = null; // parsed game file waiting for settings
+let summ = null;
+let jobsTimer = null, lastJobs = [];
+const WORLD_STEPS = [8, 16, 32, 64, 128, 256, 512, 1024];
+// Rough cost of one simulated game, in core-seconds (measured on 1v1 games to 15).
+const SEC_PER_PLAYOUT = { "1v1": 0.55, "4p": 0.9 };
+
+function api(path, body) {
+  return fetch("api/" + path, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(r => r.json().catch(() => ({ error: `server answered ${r.status}` })).then(j => { if (!r.ok || j.error) throw new Error(j.error || r.status); return j; }));
+}
+function checkServer() {
+  return api("status").then(st => { SERVER = st; return st; }).catch(() => { SERVER = null; return null; });
+}
+checkServer().then(st => { if (st) pollJobs(); });
+
+$("bImport").onclick = () => {
+  $("imp").showModal();
+  checkServer().then(() => { pollJobs(); if (!pendingGame) showMsg(SERVER ? "" : noServerText(), false); });
+};
+$("impClose").onclick = () => $("imp").close();
+$("imp").addEventListener("click", e => { if (e.target === $("imp")) $("imp").close(); });
+const drop = $("drop");
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("impFile").click(); } });
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+$("impFile").onchange = e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ""; };
+
+function noServerText() {
+  return "Reviewing a new game needs the review server. Start it with <code>python review/server.py</code> and open the page it prints. Review files can be opened without it.";
+}
+function showMsg(html, err) {
+  const m = $("impMsg");
+  m.hidden = !html; m.className = "msg" + (err ? " err" : ""); m.innerHTML = html;
+}
+function readFile(file) {
+  $("impForm").hidden = true; pendingGame = null;
+  showMsg(`Reading ${esc(file.name)}…`);
+  file.text().then(txt => {
+    let doc;
+    try { doc = JSON.parse(txt); } catch { throw new Error("this isn't a JSON file"); }
+    if (doc && doc.meta && Array.isArray(doc.moments) && Array.isArray(doc.frames)) return openReviewFile(doc, file.name);
+    if (doc && doc.format === "catan-review/game") return prepareGame(doc);
+    throw new Error("this file is neither a game file nor a review file");
+  }).catch(e => showMsg(`Couldn't import ${esc(file.name)}: ${esc(e.message)}`, true));
+}
+function openReviewFile(doc, fname) {
+  const id = "local-" + Date.now();
+  GAMES.push({ id, label: doc.meta.name || fname.replace(/\.json$/, ""), data: doc, local: true });
+  fillPicker();
+  $("imp").close(); showMsg("");
+  view(false); loadGame(GAMES.length - 1);
+}
+function prepareGame(doc) {
+  if (!SERVER) return checkServer().then(st => { if (!st) throw new Error("the review server isn't running. " + noServerText().replace(/^.*?\. /, "")); return prepareGame(doc); });
+  showMsg("Checking the game: replaying every action…");
+  return api("check", { game: doc }).then(r => {
+    pendingGame = doc; summ = r.summary;
+    showMsg("");
+    fillForm(r.summary, r.defaults, r.cores);
+    $("impForm").hidden = false;
+  });
+}
+
+function fillForm(sm, def, cores) {
+  const winner = sm.winner ? PNAME(sm.winner) : "nobody";
+  $("gsum").innerHTML = [
+    [sm.mode === "1v1" ? "1 vs 1" : sm.colors.length + " players", `first to ${sm.vpsToWin}`],
+    [sm.turns, "turns"],
+    [sm.actions, "actions"],
+    [winner, "won, " + sm.colors.map(c => `${PNAME(c)} ${sm.finalVP[c]}`).join(" · ")],
+  ].map(([b, t]) => `<div><b class="num">${esc(b)}</b><span>${esc(t)}</span></div>`).join("");
+  $("sName").value = sm.name;
+  const pick = sm.colors.includes("RED") ? "RED" : sm.colors[0];
+  $("sViewer").innerHTML = sm.colors.map(c => `<label><input type="radio" name="viewer" value="${c}" ${c === pick ? "checked" : ""}><span class="dot" style="background:${PCOL[c]}"></span>${PNAME(c)} <span class="num" style="color:var(--muted)">${sm.decisions[c]} decisions</span></label>`).join("");
+  setRadio("method", def.method);
+  setRadio("dec", def.decisions);
+  setWorlds(def.worlds);
+  $("aStart").value = def.adaptive.start; $("aStep").value = def.adaptive.step; $("aCap").value = def.adaptive.cap;
+  $("aZ").value = $("aZR").value = def.adaptive.z;
+  $("sCands").value = def.candidates;
+  $("sWorkers").max = $("sWorkersR").max = cores;
+  $("sWorkers").value = $("sWorkersR").value = def.workers;
+  $("coresHint").textContent = `This machine has ${cores}. Fewer leaves room for other work, but the review takes longer.`;
+  $("sSeed").value = def.analysisSeed;
+  syncForm();
+}
+const radio = n => (document.querySelector(`#impForm input[name=${n}]:checked`) || {}).value;
+const setRadio = (n, v) => { const el = document.querySelector(`#impForm input[name=${n}][value="${v}"]`); if (el) el.checked = true; };
+function setWorlds(w) {
+  $("sWorlds").value = w;
+  let k = 0; WORLD_STEPS.forEach((x, i) => { if (Math.abs(Math.log(x / w)) < Math.abs(Math.log(WORLD_STEPS[k] / w))) k = i; });
+  $("sWorldsR").value = k;
+}
+$("sWorldsR").oninput = e => { $("sWorlds").value = WORLD_STEPS[+e.target.value]; syncForm(); };
+$("sWorlds").oninput = e => { setWorlds(+e.target.value || 2); $("sWorlds").value = e.target.value; syncForm(); };
+$("aZR").oninput = e => { $("aZ").value = e.target.value; syncForm(); };
+$("aZ").oninput = e => { $("aZR").value = e.target.value; syncForm(); };
+$("sWorkersR").oninput = e => { $("sWorkers").value = e.target.value; syncForm(); };
+$("sWorkers").oninput = e => { $("sWorkersR").value = e.target.value; syncForm(); };
+$("impForm").addEventListener("input", syncForm);
+$("impForm").addEventListener("change", syncForm);
+
+function settings() {
+  return {
+    method: radio("method"),
+    worlds: +$("sWorlds").value,
+    adaptive: { start: +$("aStart").value, step: +$("aStep").value, cap: +$("aCap").value, z: +$("aZ").value },
+    candidates: +$("sCands").value,
+    decisions: radio("dec"),
+    viewer: radio("viewer"),
+    analysisSeed: +$("sSeed").value,
+    workers: +$("sWorkers").value,
+  };
+}
+function fmtDur(sec) {
+  if (sec < 90) return `${Math.max(1, Math.round(sec))} s`;
+  if (sec < 5400) return `${Math.round(sec / 60)} min`;
+  return `${(sec / 3600).toFixed(1)} h`;
+}
+function syncForm() {
+  if (!summ) return;
+  const st = settings();
+  const ada = st.method === "adaptive";
+  $("fixedBox").style.display = ada ? "none" : "grid"; $("adaBox").style.display = ada ? "grid" : "none";
+  $("methodHint").textContent = ada
+    ? "Starts small and adds worlds only where the best move is still unclear. Clear decisions finish fast; close calls get more worlds."
+    : "Every decision gets the same number of worlds. Simple and predictable.";
+  let decisions = summ.decisions[st.viewer] || 0;
+  if (st.decisions === "main") decisions = Math.round(decisions * 0.75);
+  // Adaptive: most decisions stop at the start, some go further (rough average).
+  const worlds = ada ? Math.min(st.adaptive.cap, st.adaptive.start * 1.5) : st.worlds;
+  const cands = Math.min(st.candidates, 4); // many decisions have fewer options than the limit
+  const sims = decisions * worlds * cands;
+  const sec = sims * (SEC_PER_PLAYOUT[summ.mode] || 0.7) / Math.max(1, st.workers);
+  const bad = !st.viewer || (ada && st.adaptive.start > st.adaptive.cap);
+  $("costTxt").innerHTML = bad
+    ? `<span class="muted">${!st.viewer ? "Pick a player to review." : "Start can't be more than the maximum."}</span>`
+    : `<span><b class="num">${decisions}</b> decisions · about <b class="num">${Math.round(sims).toLocaleString()}</b> simulated games · roughly <b>${fmtDur(sec)}</b>${SERVER && SERVER.running ? " <span class=\"muted\">(after the review that is running now)</span>" : ""}</span>`;
+  $("impStart").disabled = bad;
+}
+$("impForm").onsubmit = e => {
+  e.preventDefault();
+  if (!pendingGame) return;
+  $("impStart").disabled = true;
+  api("import", { game: pendingGame, name: $("sName").value, settings: settings() }).then(job => {
+    pendingGame = null; summ = null;
+    $("impForm").hidden = true;
+    showMsg(`“${esc(job.name)}” is queued. You can close this window; the review keeps running on the server and shows up in the game list when it's done.`);
+    pollJobs();
+  }).catch(err => { showMsg(`The review couldn't start: ${esc(err.message)}`, true); $("impStart").disabled = false; });
+};
+
+/* ---------- jobs ---------- */
+function pollJobs() {
+  if (!SERVER) return;
+  clearTimeout(jobsTimer);
+  api("jobs").then(list => {
+    const finished = list.filter(j => j.state === "done" && lastJobs.some(o => o.id === j.id && o.state !== "done"));
+    lastJobs = list;
+    renderJobs(list);
+    if (finished.length) refreshGames();
+    const active = list.some(j => j.state === "queued" || j.state === "running");
+    jobsTimer = setTimeout(pollJobs, active ? 3000 : $("imp").open ? 10000 : 60000);
+  }).catch(() => { jobsTimer = setTimeout(pollJobs, 15000); });
+}
+function renderJobs(list) {
+  const active = list.filter(j => j.state === "queued" || j.state === "running").length;
+  $("jobBadge").hidden = !active; $("jobBadge").textContent = active;
+  const box = $("jobs");
+  box.hidden = !list.length;
+  if (!list.length) return;
+  box.innerHTML = `<h3>Reviews</h3>` + list.slice(0, 12).map(j => {
+    const p = j.total ? j.done / j.total : 0;
+    const s = j.settings;
+    const how = s.method === "adaptive" ? `adaptive ${s.adaptive.start}–${s.adaptive.cap} worlds` : `${s.worlds} worlds`;
+    let st = "";
+    if (j.state === "running") {
+      const eta = j.done && j.elapsed ? ` · about ${fmtDur(j.elapsed / j.done * (j.total - j.done))} left` : "";
+      st = `Reviewing ${j.done} of ${j.total} decisions${eta}`;
+    } else st = { queued: "Waiting for the review before it", done: "Done", failed: "Failed", cancelled: "Cancelled" }[j.state];
+    const btn = j.state === "done" ? `<button class="hbtn small primary" data-open="${j.id}">Open</button>`
+      : (j.state === "queued" || j.state === "running") ? `<button class="hbtn small" data-cancel="${j.id}">Cancel</button>` : "";
+    return `<div class="job">
+      <div class="top"><b>${esc(j.name)}</b>${btn}</div>
+      <div class="st">${esc(st)} · ${esc(PNAME(s.viewer))} · ${esc(how)} · ${s.candidates} options · ${s.decisions === "main" ? "main decisions" : "all decisions"}${j.note ? " · " + esc(j.note) : ""}</div>
+      ${j.state === "running" || j.state === "queued" ? `<div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` : ""}
+      ${j.state === "failed" && j.error ? `<pre>${esc(j.error)}</pre>` : ""}
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-cancel]").forEach(b => b.onclick = () => {
+    if (!confirm("Stop this review? The work done so far is lost.")) return;
+    api(`jobs/${b.dataset.cancel}/cancel`, {}).then(pollJobs).catch(e => alert(e.message));
+  });
+  box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+    refreshGames(b.dataset.open).then(() => { $("imp").close(); view(false); loadGame(gameIdx); });
+  });
+}
+
+function init(data) {
+  D = data; N = D.log.length; BOX = null; filter = "all";
+  base = 1 / D.meta.colors.length;
+  momentAt.clear();
+  D.moments.forEach(m => momentAt.set(m.i, m));
+  const m = D.meta, you = m.viewer;
+  const mine = m.finalVP[you];
+  const place = 1 + m.finalVP.filter(v => v > mine).length;
+  const tied = m.finalVP.filter(v => v === mine).length > 1;
+  const winner = m.colors.indexOf(m.winner);
+  const race = m.vpsToWin ? ` First to ${m.vpsToWin} points.` : "";
+  $("subtitle").textContent = (winner === you
+    ? `You won with ${m.finalVP[you]} victory points after ${m.turns} turns.`
+    : `${PNAME(m.winner)} won with ${m.finalVP[winner]} points after ${m.turns} turns. You finished ${tied ? "tied for " : ""}${["", "1st", "2nd", "3rd", "4th"][place]} with ${mine}.`) + race;
+  const set = m.settings;
+  $("howNote").textContent = (set && set.method === "adaptive"
+    ? `This review used adaptive sampling: ${set.adaptive.start} worlds per option to start, more (up to ${set.adaptive.cap}) where the best move was unclear, about ${m.worlds} on average.`
+    : `This review simulated ${m.worlds} possible worlds per option at each decision.`) + " In the simulations every player follows Catanatron's value-function bot.";
+  const imported = GAMES[gameIdx] && (GAMES[gameIdx].imported || GAMES[gameIdx].local);
+  $("demoNote").textContent = imported
+    ? `Imported game${m.name ? ": " + m.name : ""}. You play ${PNAME(m.colors[you])}.`
+    : "Demo: a bot game in Catanatron. You play Red, a bot that sometimes makes random moves.";
+  $("loading").hidden = true; $("desk").hidden = !$("bench").hidden;
+  buildSummary(); buildFilters(); buildList(); buildLog(); drawGraph();
+  // open on the first real decision
+  const first = D.moments.find(x => x.label !== "Decided");
+  go(first ? first.i : -1);
+  if (!bound) { bind(); bound = true; }
+}
+
+/* ---------- navigation ---------- */
+function go(i) {
+  cur = Math.max(-1, Math.min(N - 1, i));
+  render();
+}
+function nextDecision(dir) {
+  const ms = visibleMoments();
+  if (dir > 0) { const n = ms.find(m => m.i > cur); if (n) go(n.i); }
+  else { const p = [...ms].reverse().find(m => m.i < cur); if (p) go(p.i); }
+}
+function bind() {
+  $("bStart").onclick = () => go(-1);
+  $("bEnd").onclick = () => go(N - 1);
+  $("bPrev").onclick = () => go(cur - 1);
+  $("bNext").onclick = () => go(cur + 1);
+  $("bPrevD").onclick = () => nextDecision(-1);
+  $("bNextD").onclick = () => nextDecision(1);
+  document.addEventListener("keydown", e => {
+    if (e.target.closest && e.target.closest("input, textarea")) return;
+    if (e.key === "ArrowRight") { go(cur + 1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft") { go(cur - 1); e.preventDefault(); }
+    else if (e.key === "ArrowDown") { nextDecision(1); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { nextDecision(-1); e.preventDefault(); }
+  });
+  $("tabD").onclick = () => tab(true);
+  $("tabL").onclick = () => tab(false);
+  $("graph").addEventListener("click", e => {
+    const r = $("graph").getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * N;
+    let best = null, bd = Infinity;
+    for (const m of D.moments) { const d = Math.abs(m.i - x); if (d < bd) { bd = d; best = m; } }
+    if (best) go(best.i);
+  });
+}
+function tab(dec) {
+  $("tabD").setAttribute("aria-selected", dec); $("tabL").setAttribute("aria-selected", !dec);
+  $("paneD").hidden = !dec; $("paneL").hidden = dec;
+  if (!dec) scrollLog();
+}
+
+/* ---------- summary & lists ---------- */
+function scored() { return D.moments.filter(m => m.acc != null); }
+function buildSummary() {
+  const s = scored();
+  const acc = s.reduce((a, m) => a + m.acc, 0) / Math.max(1, s.length);
+  $("acc").textContent = s.length ? acc.toFixed(1) : "–";
+  const dec = D.moments.length - s.length;
+  $("accNote").textContent = `${s.length} decisions scored` + (dec ? `, ${dec} after the game was decided` : "");
+  $("counts").innerHTML = LABELS.map(l => {
+    const n = D.moments.filter(m => m.label === l).length;
+    return `<button class="count" data-l="${l}" aria-pressed="false"><b class="t-${l} num">${n}</b><span>${l}</span></button>`;
+  }).join("");
+  $("counts").querySelectorAll(".count").forEach(b => b.onclick = () => setFilter(filter === b.dataset.l ? "all" : b.dataset.l));
+}
+const FILTERS = [["all", "All"], ["bad", "Inaccuracies and worse"], ["trade", "Trades"], ["build", "Building & robber"]];
+function buildFilters() {
+  $("filters").innerHTML = FILTERS.map(([k, t]) => `<button class="chip" data-f="${k}">${t}</button>`).join("");
+  $("filters").querySelectorAll(".chip").forEach(b => b.onclick = () => setFilter(b.dataset.f));
+  syncFilters();
+}
+function setFilter(f) { filter = f; syncFilters(); buildList(); markList(); }
+function syncFilters() {
+  $("filters").querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filter));
+  $("counts").querySelectorAll(".count").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === filter));
+}
+function visibleMoments() {
+  return D.moments.filter(m => {
+    if (filter === "all") return true;
+    if (filter === "bad") return ["Inaccuracy", "Mistake", "Blunder"].includes(m.label);
+    if (filter === "trade") return m.kind === "trade";
+    if (filter === "build") return m.kind === "build" || m.kind === "robber";
+    return m.label === filter;
+  });
+}
+function buildList() {
+  const ms = visibleMoments();
+  $("list").innerHTML = ms.length ? ms.map(m => `
+    <button class="item" data-i="${m.i}">
+      <span class="mark ${m.label}" title="${m.label}">${SYMBOL[m.label]}</span>
+      <span class="tx"><span class="tn">Turn ${m.turn}</span>${esc(m.played)}</span>
+      <span class="wv num">${m.label === "Decided" ? "" : pct(m.pw)}</span>
+    </button>`).join("") : `<p style="color:var(--muted);margin:6px">No decisions in this group.</p>`;
+  $("list").querySelectorAll(".item").forEach(b => b.onclick = () => go(+b.dataset.i));
+}
+// scroll only the list box itself, never the page (scrollIntoView moves the page too)
+function keepInView(box, el) {
+  const bt = box.getBoundingClientRect().top, et = el.getBoundingClientRect().top;
+  const top = et - bt + box.scrollTop, bottom = top + el.offsetHeight;
+  if (top < box.scrollTop) box.scrollTop = top;
+  else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
+}
+function markList() {
+  $("list").querySelectorAll(".item").forEach(b => {
+    const on = +b.dataset.i === cur; b.classList.toggle("on", on);
+    if (on) keepInView($("list"), b);
+  });
+}
+function buildLog() {
+  let html = "", lastTurn = null;
+  D.log.forEach((l, i) => {
+    if (l.turn !== lastTurn) { html += `<div class="turnrow">Turn ${l.turn}</div>`; lastTurn = l.turn; }
+    const m = momentAt.get(i);
+    html += `<button data-i="${i}"><span class="tn num">${i + 1}</span><span>${m ? `<span class="mark ${m.label}" style="width:16px;height:16px;font-size:9px;margin-right:4px">${SYMBOL[m.label]}</span>` : ""}${esc(l.t)}</span></button>`;
+  });
+  $("log").innerHTML = html;
+  $("log").querySelectorAll("button").forEach(b => b.onclick = () => go(+b.dataset.i));
+}
+function scrollLog() {
+  $("log").querySelectorAll("button").forEach(b => {
+    const on = +b.dataset.i === cur; b.classList.toggle("on", on);
+    if (on && !$("paneL").hidden) keepInView($("log"), b);
+  });
+}
+
+/* ---------- render ---------- */
+function winAt(i) {
+  let w = base;
+  for (const m of D.moments) { if (m.i > i) break; w = m.pw; }
+  return w;
+}
+function render() {
+  const f = D.frames[cur + 1];
+  const m = momentAt.get(cur);
+  drawBoard(f, m);
+  const w = winAt(cur);
+  $("evalYou").style.height = (w * 100) + "%";
+  $("evalV").textContent = pct(w);
+  $("pos").textContent = cur < 0 ? "Start" : `Action ${cur + 1} of ${N} · turn ${D.log[cur].turn}`;
+  const l = D.log[cur];
+  $("lastmove").textContent = l ? l.t : "Board before the first placement";
+  $("dice").innerHTML = l && l.dice ? l.dice.map(dieHTML).join("") + `<span>${l.dice[0] + l.dice[1]}</span>` : "";
+  renderPlayers(f);
+  renderMoment(m);
+  markList(); scrollLog(); drawGraph();
+}
+function dieHTML(n) {
+  const spots = { 1: [5], 2: [3, 7], 3: [3, 5, 7], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[n];
+  let h = "";
+  for (let k = 1; k <= 9; k++) h += spots.includes(k) ? "<i></i>" : "<span></span>";
+  return `<span class="die" aria-label="die ${n}">${h}</span>`;
+}
+function renderPlayers(f) {
+  const me = D.meta.viewer;
+  const turnColor = D.log[cur + 1] ? D.log[cur + 1].c : -1;
+  $("players").innerHTML = D.meta.colors.map((c, i) => {
+    const p = f.p[i];
+    const isMe = i === me;
+    const vp = isMe ? f.vpTrue : p.vp;
+    let hand = "";
+    if (isMe) {
+      const order = ["WOOD", "BRICK", "SHEEP", "WHEAT", "ORE"];
+      hand = `<div class="hand">${order.map((r, k) => f.hand[k] ? `<span class="card" style="background:${RES[r].card}">${f.hand[k]} ${RES[r].name}</span>` : "").join("") || `<span class="stats">No cards</span>`}
+        ${Object.entries(f.devs).map(([d, n]) => `<span class="badge">${n}× ${d}</span>`).join("")}</div>`;
+    }
+    return `<div class="pl ${i === turnColor ? "turn" : ""}">
+      <div class="name"><span class="dot" style="background:${PCOL[c]}"></span>${isMe ? "You" : PNAME(c)}<span class="vp num" title="Victory points${isMe ? "" : " (visible)"}">${vp}</span></div>
+      <div class="stats num"><span>${p.res} cards</span><span>${p.dev} dev</span><span>${p.knights} knights</span><span>road ${p.road}</span>
+        ${p.lr ? `<span class="badge">Longest road</span>` : ""}${p.la ? `<span class="badge">Largest army</span>` : ""}</div>
+      ${hand}
+    </div>`;
+  }).join("");
+}
+function renderMoment(m) {
+  const box = $("moment");
+  if (!m) {
+    const next = D.moments.find(x => x.i > cur);
+    box.innerHTML = `<h2 style="font-size:16px">No decision of yours here</h2>
+      <p class="sub">Step through the game, or jump to ${next ? `your next decision on turn ${next.turn}` : "a decision in the list"}.</p>`;
+    return;
+  }
+  const head = `<h2><span class="mark ${m.label}">${SYMBOL[m.label]}</span><span class="t-${m.label}">${m.label}</span></h2>
+    <div class="sub">Turn ${m.turn} · ${kindName(m.kind)}${m.w && D.meta.settings && D.meta.settings.method === "adaptive" ? ` · ${m.w} worlds` : ""}</div>`;
+  if (m.label === "Decided") {
+    box.innerHTML = head + `<div class="cmp"><div class="row"><span class="k">You</span><span>${esc(m.played)}</span><span class="w num">${pct(m.pw)}</span></div></div>
+      <p class="why">${m.pw > 0.98 ? "You were winning in every simulation, whatever you chose here." : "No option won in any simulation from here, so this move isn't scored."}</p>`;
+    return;
+  }
+  const lost = m.bw - m.pw;
+  let body = `<div class="cmp">
+      <div class="row"><span class="k">You</span><span>${esc(m.played)}</span><span class="w num">${pct(m.pw)}</span></div>`;
+  if (!m.same) body += `<div class="row"><span class="k t-Best">Best</span><span>${esc(m.best)}</span><span class="w num t-Best">${pct(m.bw)}</span></div>`;
+  body += `</div>`;
+  if (m.same) body += `<p class="why">You chose the option with the highest estimated chance to win, based on what you could see at that moment.</p>`;
+  else if (m.label === "Good") body += `<p class="why">${esc(D.meta.explanation)} The gap of ${Math.round(lost * 100)} points is within the noise of the simulations, so your move counts as good.</p>`;
+  else body += `<p class="why">${esc(D.meta.explanation)} Your move gave up about ${Math.round(lost * 100)} points of win chance.</p>`;
+  body += `<div class="alts"><h3>Options compared</h3>` + m.alts.map(a => `
+    <div class="alt ${a.played ? "played" : ""}"><div class="lbl"><i style="width:${Math.max(2, a.w * 100)}%"></i><span>${esc(a.t)}${a.played ? " · your move" : ""}</span></div><span class="p num">${pct(a.w)}</span></div>`).join("") + `</div>`;
+  box.innerHTML = head + body;
+}
+function kindName(k) { return { trade: "Trade", robber: "Robber", build: "Building", dev: "Development card", turn: "Turn" }[k] || k; }
+
+/* ---------- board ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function bounds() {
+  if (BOX) return BOX;
+  const xs = [], ys = [];
+  D.board.tiles.forEach(t => { xs.push(t.x); ys.push(t.y); });
+  D.board.ports.forEach(p => { xs.push(p.x); ys.push(p.y); });
+  const pad = 0.75;
+  BOX = { x0: (Math.min(...xs) - pad) * S, y0: (Math.min(...ys) - pad) * S, w: (Math.max(...xs) - Math.min(...xs) + 2 * pad) * S, h: (Math.max(...ys) - Math.min(...ys) + 2 * pad) * S };
+  return BOX;
+}
+function hexPts(cx, cy, r) {
+  const p = [];
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 90); p.push((cx + r * Math.cos(a)).toFixed(1) + "," + (cy + r * Math.sin(a)).toFixed(1)); }
+  return p.join(" ");
+}
+const node = id => { const p = D.board.nodes[id]; return [p[0] * S, p[1] * S]; };
+function pips(n) { return 6 - Math.abs(7 - n); }
+
+function drawBoard(f, m) {
+  const b = bounds(), svg = $("board");
+  svg.setAttribute("viewBox", `${b.x0} ${b.y0} ${b.w} ${b.h}`);
+  const colors = D.meta.colors;
+  let h = "";
+  // island shadow
+  D.board.tiles.forEach(t => { h += `<polygon points="${hexPts(t.x * S, t.y * S, S * 1.12)}" fill="var(--sea-deep)"/>`; });
+  D.board.tiles.forEach(t => { h += `<polygon points="${hexPts(t.x * S, t.y * S, S * 1.04)}" fill="#e8d7a6"/>`; });
+  // tiles
+  D.board.tiles.forEach(t => {
+    const fill = t.res ? RES[t.res].fill : DESERT;
+    h += `<polygon points="${hexPts(t.x * S, t.y * S, S * 0.96)}" fill="${fill}" stroke="#e8d7a6" stroke-width="2"/>`;
+    if (t.num) {
+      const hot = t.num === 6 || t.num === 8;
+      const cx = t.x * S, cy = t.y * S;
+      h += `<circle cx="${cx}" cy="${cy}" r="${S * 0.33}" fill="#f7efd9" stroke="rgba(0,0,0,.25)"/>`;
+      h += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="${S * 0.36}" fill="${hot ? "#c0302a" : "#1d2326"}">${t.num}</text>`;
+      const n = pips(t.num);
+      for (let k = 0; k < n; k++) h += `<circle cx="${cx + (k - (n - 1) / 2) * 5}" cy="${cy + S * 0.19}" r="1.7" fill="${hot ? "#c0302a" : "#1d2326"}"/>`;
+    }
+  });
+  // ports
+  D.board.ports.forEach(p => {
+    const px = p.x * S, py = p.y * S;
+    p.nodes.forEach(id => { const [nx, ny] = node(id); h += `<line x1="${px + (nx - px) * 0.25}" y1="${py + (ny - py) * 0.25}" x2="${px + (nx - px) * 0.82}" y2="${py + (ny - py) * 0.82}" stroke="#f3e7c4" stroke-width="4" stroke-linecap="round"/>`; });
+    const fill = p.res ? RES[p.res].fill : "#f7efd9";
+    h += `<circle cx="${px}" cy="${py}" r="${S * 0.3}" fill="${fill}" stroke="#f3e7c4" stroke-width="2"/>`;
+    h += `<text x="${px}" y="${py + 4}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="11" fill="${p.res ? "#fff" : "#1d2326"}">${p.res ? "2:1" : "3:1"}</text>`;
+  });
+  // robber
+  const rt = D.board.tiles.find(t => t.id === f.rob);
+  if (rt) {
+    const rx = rt.x * S - S * 0.52, ry = rt.y * S + S * 0.05;
+    h += `<g aria-label="robber"><ellipse cx="${rx}" cy="${ry + 14}" rx="9" ry="3.5" fill="rgba(0,0,0,.35)"/><path d="M ${rx - 8} ${ry + 13} Q ${rx - 7} ${ry - 4} ${rx} ${ry - 6} Q ${rx + 7} ${ry - 4} ${rx + 8} ${ry + 13} Z" fill="#2b2f33"/><circle cx="${rx}" cy="${ry - 10}" r="6" fill="#2b2f33"/></g>`;
+  }
+  // roads
+  f.r.forEach(([a, c, ci]) => {
+    const [x1, y1] = node(a), [x2, y2] = node(c);
+    const sx = x1 + (x2 - x1) * 0.14, sy = y1 + (y2 - y1) * 0.14, ex = x2 - (x2 - x1) * 0.14, ey = y2 - (y2 - y1) * 0.14;
+    h += `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="rgba(0,0,0,.55)" stroke-width="9" stroke-linecap="round"/>`;
+    h += `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${PCOL[colors[ci]]}" stroke-width="6" stroke-linecap="round"/>`;
+  });
+  // buildings
+  f.b.forEach(([id, ci, kind]) => {
+    const [x, y] = node(id), col = PCOL[colors[ci]];
+    if (kind === "c") h += `<path d="M ${x - 11} ${y + 8} L ${x - 11} ${y - 4} L ${x - 4} ${y - 10} L ${x + 2} ${y - 4} L ${x + 2} ${y - 2} L ${x + 11} ${y - 2} L ${x + 11} ${y + 8} Z" fill="${col}" stroke="#1d2326" stroke-width="1.8" stroke-linejoin="round"/>`;
+    else h += `<path d="M ${x - 7} ${y + 7} L ${x - 7} ${y - 1} L ${x} ${y - 8} L ${x + 7} ${y - 1} L ${x + 7} ${y + 7} Z" fill="${col}" stroke="#1d2326" stroke-width="1.8" stroke-linejoin="round"/>`;
+  });
+  // review markers
+  if (m && m.label !== "Decided") {
+    const lc = `var(--${{ Best: "best", Good: "good", Inaccuracy: "inacc", Mistake: "mistake", Blunder: "blunder" }[m.label]})`;
+    if (!m.same && m.bt) h += marker(m.bt, "#3fd07a", true, "Best");
+    if (m.pt) h += marker(m.pt, lc, false, SYMBOL[m.label]);
+  }
+  svg.innerHTML = h;
+}
+function marker(t, color, dashed, tag) {
+  let x, y, r;
+  if (t.node != null) { [x, y] = node(t.node); r = S * 0.34; }
+  else if (t.tile != null) { const tt = D.board.tiles.find(q => q.id === t.tile); x = tt.x * S; y = tt.y * S; r = S * 0.78; }
+  else if (t.edge) {
+    const [x1, y1] = node(t.edge[0]), [x2, y2] = node(t.edge[1]);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const dash2 = dashed ? `stroke-dasharray="7 6"` : "";
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="13" stroke-linecap="round" stroke-opacity=".55" ${dash2}/>
+      <g transform="translate(${mx + 8},${my - 10})"><rect x="-2" y="-11" width="${tag.length * 7 + 10}" height="17" rx="8" fill="${color}"/><text x="${tag.length * 3.5 + 3}" y="2" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="11" fill="#fff">${tag}</text></g>`;
+  }
+  else return "";
+  const dash = dashed ? `stroke-dasharray="6 5"` : "";
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${color}" stroke-width="4" ${dash}/>
+    <g transform="translate(${x + r * 0.75},${y - r * 0.85})"><rect x="-2" y="-11" width="${tag.length * 7 + 10}" height="17" rx="8" fill="${color}"/><text x="${tag.length * 3.5 + 3}" y="2" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="11" fill="#fff">${tag}</text></g>`;
+}
+
+/* ---------- graph ---------- */
+function drawGraph() {
+  const svg = $("graph");
+  const W = 1000, H = 150, top = 8, bot = 18;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const X = i => (i + 0.5) / N * W, Y = w => top + (1 - w) * (H - top - bot);
+  let h = "";
+  [0, 0.25, 0.5, 0.75, 1].forEach(g => {
+    h += `<line x1="0" x2="${W}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  });
+  // turn ticks
+  let last = null;
+  D.log.forEach((l, i) => { if (l.turn % 10 === 0 && l.turn !== last) { last = l.turn; h += `<text x="${X(i)}" y="${H - 4}" font-size="11" fill="var(--muted)" text-anchor="middle" font-family="Inter, sans-serif">T${l.turn}</text>`; } });
+  // step line
+  let w = base, d = `M 0 ${Y(w)}`;
+  D.moments.forEach(m => { d += ` L ${X(m.i)} ${Y(w)} L ${X(m.i)} ${Y(m.pw)}`; w = m.pw; });
+  d += ` L ${W} ${Y(w)}`;
+  h += `<path d="${d} L ${W} ${H - bot} L 0 ${H - bot} Z" fill="color-mix(in srgb, var(--bar-you) 16%, transparent)"/>`;
+  h += `<path d="${d}" fill="none" stroke="var(--bar-you)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  h += `<line x1="${X(Math.max(cur, 0))}" x2="${X(Math.max(cur, 0))}" y1="${top}" y2="${H - bot}" stroke="var(--fg)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  svg.innerHTML = h;
+  // markers drawn as HTML-free circles need equal aspect: overlay in a second pass
+  const marks = D.moments.filter(m => ["Inaccuracy", "Mistake", "Blunder"].includes(m.label));
+  const ratio = svg.getBoundingClientRect().width / W || 1;
+  marks.forEach(m => {
+    const c = document.createElementNS(NS, "ellipse");
+    c.setAttribute("cx", X(m.i)); c.setAttribute("cy", Y(m.pw));
+    c.setAttribute("rx", 5 / ratio); c.setAttribute("ry", 5 * (150 / (svg.getBoundingClientRect().height || 150)));
+    c.setAttribute("fill", `var(--${{ Inaccuracy: "inacc", Mistake: "mistake", Blunder: "blunder" }[m.label]})`);
+    c.setAttribute("stroke", "var(--surface)"); c.setAttribute("stroke-width", "1.5"); c.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.appendChild(c);
+  });
+  $("graphNote").textContent = `start ${pct(base)} · end ${pct(D.moments.length ? D.moments[D.moments.length - 1].pw : base)}`;
+}
+window.addEventListener("resize", () => D && drawGraph());
+
+/* ---------- speed & accuracy view ---------- */
+let B = null;
+function loadBench() {
+  if (B) return;
+  $("bench").innerHTML = `<p class="loading">Loading the measurements…</p>`;
+  fetch("bench.json").then(r => { if (r.status === 404) throw new Error("pending"); if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(b => { B = b; try { renderBench(); } catch (e) { console.error(e); $("bench").innerHTML = `<p class="loading">The measurements couldn't be shown.</p>`; } })
+    .catch(e => { if (e.message === "pending") { $("bench").innerHTML = `<p class="loading">The speed and accuracy measurements are still running. They will appear here when they finish.</p>`; return; } $("bench").innerHTML = `<p class="loading">The measurements couldn't be loaded (${esc(e.message)}). Reload the page to try again.</p>`; });
+}
+const fmtS = v => v < 10 ? v.toFixed(1) + " s" : Math.round(v) + " s";
+const fmtP = v => Math.round(v * 100) + "%";
+const fmtPP = v => (v * 100).toFixed(1) + " pts";
+
+function renderBench() {
+  const sp = B.speed, pr = B.precision, ca = B.calibration;
+  const W = [16, 32, 64, 128, 256];
+  const avg = (rows, key, w) => {
+    const v = rows.map(p => (p.by_worlds.find(r => r.worlds === w) || {})[key]).filter(x => x != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const dec64 = sp.decision_vs_worlds.find(r => r.worlds === 64) || sp.decision_vs_worlds[sp.decision_vs_worlds.length - 1];
+  const brier = ca.reduce((a, p) => a + (p.p - (p.won ? 1 : 0)) ** 2, 0) / ca.length;
+  const baseRate = ca.filter(p => p.won).length / ca.length;
+  const brier0 = ca.reduce((a, p) => a + (baseRate - (p.won ? 1 : 0)) ** 2, 0) / ca.length;
+  const adN = pr.reduce((a, p) => a + p.adaptive.mean_worlds, 0) / pr.length;
+  const adL = pr.reduce((a, p) => a + p.adaptive.label_agree, 0) / pr.length;
+  const fr = B.fullReview;
+  let h = `<p class="lead">How fast the review runs on this server (8 CPU cores) and how far its verdicts can be trusted. Measured on 1 vs 1 games to 15, on decisions from games other than the demo. ${B.pool} simulated worlds per position: half serve as the reference answer, smaller reviews are drawn from the other half ${B.reps} times.</p>
+  <div class="kpis">
+    ${fr ? `<div class="kpi"><b class="num">${Math.round(fr.seconds / 60)} min</b><span>to review the demo game: ${fr.moments} decisions at ${fr.worlds} worlds</span></div>` : ""}
+    <div class="kpi"><b class="num">${fmtS(dec64.seconds)}</b><span>per decision at 64 worlds (${dec64.candidates} options compared)</span></div>
+    <div class="kpi"><b class="num">${fmtP(avg(pr, "best_agree", 64))}</b><span>same best move as the reference at 64 worlds</span></div>
+    <div class="kpi"><b class="num">${fmtP(adL)}</b><span>same label with adaptive worlds, using ${Math.round(adN)} worlds on average</span></div>
+    <div class="kpi"><b class="num">${brier.toFixed(3)}</b><span>calibration error (Brier score; ${brier0.toFixed(3)} when always guessing the average)</span></div>
+  </div>`;
+  if (B.findings) h += `<div class="findings"><h2>What the numbers say</h2><ul>${B.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>`;
+  h += `<div class="charts">
+    <div class="chart" id="cDec"><h3>Time per decision</h3><p>One decision, ${dec64.candidates} options, all 8 cores. Time grows in step with the number of worlds.</p></div>
+    <div class="chart" id="cPhase"><h3>Time for one simulated game</h3><p>Median time to play a game out from a position, by how far the game is. Early positions have more game left to simulate.</p></div>
+    <div class="chart" id="cCores"><h3>Using more cores</h3><p>The same decision at 64 worlds on 1 to 8 cores.</p></div>
+    <div class="chart" id="cErr"><h3>How far off the win chances are</h3><p>Average distance between a review's win chance for an option and the reference, in percentage points.</p></div>
+    <div class="chart" id="cAgree"><h3>Same verdict as the reference</h3><p>How often a review finds the reference's best move (or one the reference can't tell apart from it), and how often it gives the same label.</p></div>
+    <div class="chart" id="cNoise"><h3>Why every option gets the same dice</h3><p>Noise on the gap between your move and the best one. Playing both options in the same worlds (paired) cancels most of the luck.</p></div>
+    <div class="chart" id="cCal"><h3>Do the win chances come true?</h3><p>Positions grouped by predicted win chance for Red, against how often Red actually won those games. On the diagonal is perfect.</p></div>
+  </div>
+  <div class="chart"><h3>Positions measured</h3><div class="tablewrap"><table class="data"><thead><tr><th>Decision</th><th>Turn</th><th>Options</th><th>Reference label</th><th>Error at 64</th><th>Same best at 64</th><th>Same label at 64</th><th>Adaptive worlds</th></tr></thead><tbody>
+  ${pr.map(p => { const r = p.by_worlds.find(x => x.worlds === 64) || {}; return `<tr><td>${esc(p.kind.replace(/_/g, " ").toLowerCase())}</td><td>${p.turn}</td><td>${p.candidates}</td><td>${p.ref_label}</td><td>${r.mae != null ? fmtPP(r.mae) : "–"}</td><td>${r.best_agree != null ? fmtP(r.best_agree) : "–"}</td><td>${r.label_agree != null ? fmtP(r.label_agree) : "–"}</td><td>${Math.round(p.adaptive.mean_worlds)}</td></tr>`; }).join("")}
+  </tbody></table></div></div>`;
+  $("bench").innerHTML = h;
+
+  lineChart("cDec", { xs: sp.decision_vs_worlds.map(r => r.worlds), xName: "worlds", series: [{ name: "Seconds", color: "var(--accent)", values: sp.decision_vs_worlds.map(r => r.seconds) }], yFmt: fmtS });
+  const phases = ["opening (turn < 10)", "early (10-39)", "mid (40-79)", "late (80+)"].filter(k => sp.playout_by_phase[k]);
+  barChart("cPhase", { labels: phases.map(k => k.split(" ")[0]), values: phases.map(k => sp.playout_by_phase[k].median), fmt: fmtS, tip: i => `${phases[i]}: median ${fmtS(sp.playout_by_phase[phases[i]].median)}, slowest 10% ${fmtS(sp.playout_by_phase[phases[i]].p90)}` });
+  barChart("cCores", { labels: sp.cores.map(c => c.cores + (c.cores === 1 ? " core" : " cores")), values: sp.cores.map(c => c.seconds), fmt: fmtS, tip: i => `${sp.cores[i].cores} cores: ${fmtS(sp.cores[i].seconds)} (${(sp.cores[0].seconds / sp.cores[i].seconds).toFixed(1)}× faster than 1)` });
+  lineChart("cErr", { xs: W, xName: "worlds", series: [{ name: "Average error", color: "var(--accent)", values: W.map(w => avg(pr, "mae", w)) }], yFmt: fmtPP, yMin: 0 });
+  lineChart("cAgree", { xs: W, xName: "worlds", yMax: 1, yMin: 0, yFmt: fmtP, series: [
+    { name: "Same best move", color: "var(--series-1)", values: W.map(w => avg(pr, "best_agree", w)) },
+    { name: "Same label", color: "var(--series-2)", values: W.map(w => avg(pr, "label_agree", w)) }] });
+  lineChart("cNoise", { xs: W, xName: "worlds", yMin: 0, yFmt: fmtPP, series: [
+    { name: "Paired (same worlds)", color: "var(--series-1)", values: W.map(w => avg(pr, "se_paired", w)) },
+    { name: "Separate worlds", color: "var(--series-2)", values: W.map(w => avg(pr, "se_unpaired", w)) }] });
+  calChart("cCal", ca);
+}
+
+function tipFor(box) {
+  let t = box.querySelector(".tip");
+  if (!t) { t = document.createElement("div"); t.className = "tip"; t.hidden = true; box.appendChild(t); }
+  return t;
+}
+function place(box, t, evt, text) {
+  const r = box.getBoundingClientRect();
+  t.textContent = text; t.hidden = false;
+  t.style.left = Math.min(Math.max(evt.clientX - r.left, 60), r.width - 60) + "px";
+  t.style.top = (evt.clientY - r.top) + "px";
+}
+function frame(id, Wd, Hd, inner) {
+  const box = $(id);
+  box.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 ${Wd} ${Hd}" role="img">${inner}</svg>`);
+  return box;
+}
+function axisY(yMin, yMax, fmt, L, R, T, Bt, Hd) {
+  let h = "";
+  for (let k = 0; k <= 4; k++) {
+    const v = yMin + (yMax - yMin) * k / 4, y = T + (1 - k / 4) * (Hd - T - Bt);
+    h += `<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+    h += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(v)}</text>`;
+  }
+  return h;
+}
+function lineChart(id, o) {
+  const Wd = 520, Hd = 230, L = 64, R = Wd - 120, T = 10, Bt = 30;
+  const all = o.series.flatMap(s => s.values).filter(v => v != null);
+  const yMin = o.yMin ?? 0, yMax = o.yMax ?? Math.max(...all) * 1.12;
+  const X = i => L + i * (R - L) / (o.xs.length - 1), Y = v => T + (1 - (v - yMin) / (yMax - yMin)) * (Hd - T - Bt);
+  let h = axisY(yMin, yMax, o.yFmt, L, R, T, Bt, Hd);
+  o.xs.forEach((x, i) => { h += `<text x="${X(i)}" y="${Hd - 10}" text-anchor="middle" font-size="11" fill="var(--muted)">${x}</text>`; });
+  h += `<text x="${R}" y="${Hd - 10}" dx="14" font-size="11" fill="var(--muted)">${o.xName}</text>`;
+  o.series.forEach(s => {
+    const pts = s.values.map((v, i) => v == null ? null : [X(i), Y(v)]).filter(Boolean);
+    h += `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    pts.forEach(p => { h += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`; });
+    const last = pts[pts.length - 1];
+    if (o.series.length > 1) h += `<text x="${last[0] + 10}" y="${last[1] + 4}" font-size="11" fill="var(--fg)">${s.name}</text>`;
+  });
+  o.xs.forEach((x, i) => { h += `<rect class="hit" data-i="${i}" x="${X(i) - (R - L) / (o.xs.length - 1) / 2}" y="${T}" width="${(R - L) / (o.xs.length - 1)}" height="${Hd - T - Bt}" fill="transparent"/>`; });
+  const box = frame(id, Wd, Hd, h);
+  if (o.series.length > 1) box.insertAdjacentHTML("beforeend", `<div class="legend">${o.series.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>`);
+  const t = tipFor(box);
+  box.querySelectorAll(".hit").forEach(r => {
+    r.addEventListener("mousemove", e => { const i = +r.dataset.i; place(box, t, e, `${o.xs[i]} ${o.xName}: ` + o.series.map(s => (o.series.length > 1 ? s.name + " " : "") + (s.values[i] == null ? "–" : o.yFmt(s.values[i]))).join(" · ")); });
+    r.addEventListener("mouseleave", () => t.hidden = true);
+  });
+}
+function barChart(id, o) {
+  const Wd = 520, Hd = 220, L = 64, R = Wd - 16, T = 10, Bt = 30;
+  const yMax = Math.max(...o.values) * 1.15;
+  const n = o.values.length, slot = (R - L) / n, bw = Math.min(56, slot * 0.55);
+  const Y = v => T + (1 - v / yMax) * (Hd - T - Bt);
+  let h = axisY(0, yMax, o.fmt, L, R, T, Bt, Hd);
+  o.values.forEach((v, i) => {
+    const x = L + slot * i + (slot - bw) / 2, y = Y(v), base = Hd - Bt;
+    h += `<path d="M ${x} ${base} V ${y + 4} Q ${x} ${y} ${x + 4} ${y} H ${x + bw - 4} Q ${x + bw} ${y} ${x + bw} ${y + 4} V ${base} Z" fill="var(--accent)"/>`;
+    h += `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="var(--fg)">${o.fmt(v)}</text>`;
+    h += `<text x="${x + bw / 2}" y="${Hd - 10}" text-anchor="middle" font-size="11" fill="var(--muted)">${o.labels[i]}</text>`;
+    h += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${Hd - T - Bt}" fill="transparent"/>`;
+  });
+  const box = frame(id, Wd, Hd, h), t = tipFor(box);
+  box.querySelectorAll(".hit").forEach(r => {
+    r.addEventListener("mousemove", e => place(box, t, e, o.tip(+r.dataset.i)));
+    r.addEventListener("mouseleave", () => t.hidden = true);
+  });
+}
+function calChart(id, preds) {
+  const Wd = 520, Hd = 260, L = 64, R = Wd - 24, T = 10, Bt = 34;
+  const bins = [0, 0.2, 0.4, 0.6, 0.8, 1.0001].slice(0, -1).map((lo, k) => {
+    const hi = [0.2, 0.4, 0.6, 0.8, 1.0001][k];
+    const ps = preds.filter(p => p.p >= lo && p.p < hi);
+    return { lo, hi: Math.min(hi, 1), n: ps.length, pred: ps.length ? ps.reduce((a, p) => a + p.p, 0) / ps.length : null, won: ps.length ? ps.filter(p => p.won).length / ps.length : null };
+  });
+  const X = v => L + v * (R - L), Y = v => T + (1 - v) * (Hd - T - Bt);
+  let h = axisY(0, 1, fmtP, L, R, T, Bt, Hd);
+  [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(v => { h += `<text x="${X(v)}" y="${Hd - 16}" text-anchor="middle" font-size="11" fill="var(--muted)">${fmtP(v)}</text>`; });
+  h += `<text x="${(L + R) / 2}" y="${Hd - 2}" text-anchor="middle" font-size="11" fill="var(--muted)">predicted win chance</text>`;
+  h += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="var(--muted)" stroke-dasharray="4 4" stroke-width="1"/>`;
+  const pts = bins.filter(b => b.n);
+  h += `<polyline points="${pts.map(b => X(b.pred) + "," + Y(b.won)).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  pts.forEach((b, i) => {
+    h += `<circle cx="${X(b.pred)}" cy="${Y(b.won)}" r="${4 + Math.sqrt(b.n)}" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+    h += `<circle class="hit" data-i="${i}" cx="${X(b.pred)}" cy="${Y(b.won)}" r="18" fill="transparent"/>`;
+  });
+  const box = frame(id, Wd, Hd, h), t = tipFor(box);
+  box.insertAdjacentHTML("beforeend", `<div class="legend"><span>Dot size: number of positions (${preds.length} in total, from ${new Set(preds.map(p => p.game)).size} games)</span></div>`);
+  box.querySelectorAll(".hit").forEach(c => {
+    c.addEventListener("mousemove", e => { const b = pts[+c.dataset.i]; place(box, t, e, `Predicted ${fmtP(b.lo)}–${fmtP(b.hi)}: avg ${fmtP(b.pred)}, Red won ${fmtP(b.won)} (${b.n} positions)`); });
+    c.addEventListener("mouseleave", () => t.hidden = true);
+  });
+}
+})();
+</script>
