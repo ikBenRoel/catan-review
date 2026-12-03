@@ -4,6 +4,9 @@ them at every step.
     python compare.py rules --games 3000      # random moves: the same moves
                                               # offered and the same position
     python compare.py replay                  # the saved games, from their logs
+    python compare.py bot --worlds 2          # whole games of the value bot from
+                                              # sampled worlds of the test
+                                              # positions: same values, same moves
 
 Python uses the move order of canonical.py. Rust gets Python's dice and stolen
 cards.
@@ -17,7 +20,7 @@ import random
 import sys
 import time
 
-from common import REVIEW, replay
+from common import REVIEW, load_positions, replay
 
 import canonical
 
@@ -25,10 +28,13 @@ canonical.apply()
 
 import catan_rs  # noqa: E402
 from catanatron.game import Game  # noqa: E402
+from catanatron.models.actions import generate_playable_actions  # noqa: E402
 from catanatron.models.enums import Action, ActionPrompt, ActionType  # noqa: E402
 from catanatron.models.player import Color, SimplePlayer  # noqa: E402
 from catanatron.state_functions import get_player_freqdeck, player_has_rolled  # noqa: E402
 
+from analyze import PLAYOUT_TURN_CAP, _policy_decide, _value_fn  # noqa: E402
+from infoset import sample_world  # noqa: E402
 from rust_bridge import encode, encode_result, record, snapshot  # noqa: E402
 
 # How often a random player picks each kind of move: building often, so that
@@ -156,6 +162,73 @@ def replay_saved(path):
     return steps, {}
 
 
+class Values:
+    """Counts how far Rust's value is from Python's."""
+
+    def __init__(self, seen):
+        self.seen = seen
+
+    def check(self, game, mirror, where):
+        for seat, color in enumerate(game.state.colors):
+            expected, got = _value_fn(game, color), mirror.value(seat)
+            self.seen["values compared"] = self.seen.get("values compared", 0) + 1
+            if expected == got:
+                continue
+            if abs(expected - got) > 1e-12 * max(1.0, abs(expected)):
+                raise Different(f"{where}: value of seat {seat}: Python {expected!r} Rust {got!r}")
+            self.seen["values off by rounding"] = self.seen.get("values off by rounding", 0) + 1
+
+
+_positions = None
+
+
+def bot_game(job):
+    """From a test position: every move after it scored, then whole games of
+    the value bot from sampled worlds, compared move by move."""
+    global _positions
+    number, worlds = job
+    if _positions is None:
+        _positions = load_positions()
+    entry, game = _positions[number]
+    viewer = game.state.current_color()
+    seen = {}
+    values = Values(seen)
+    steps = 0
+    for seed in range(worlds):
+        world = sample_world(game, viewer, random.Random(seed))
+        chance = record(world, 1000 * number + seed)
+        world.playable_actions = generate_playable_actions(world.state)
+        mirror = catan_rs.Game(snapshot(world))
+        where = f"{entry['game']} action {entry['index']} world {seed}"
+        values.check(world, mirror, where)
+        if seed == 0:
+            for action in world.playable_actions:
+                after = world.copy()
+                other = catan_rs.Game(snapshot(world))
+                after.execute(action, validate_action=False)
+                other.execute(encode(world, action), tape=chance.take())
+                same(after, other, f"{where}: {action}")
+                values.check(after, other, f"{where}: {action}")
+        limit = world.state.num_turns + PLAYOUT_TURN_CAP
+        while world.winning_color() is None and world.state.num_turns < limit:
+            here = f"{where} turn {world.state.num_turns}"
+            same_actions(world, mirror, here)
+            action = _policy_decide(world.state.current_player(), world, world.playable_actions)
+            tape = chance.take()
+            chosen = mirror.decide(tape=tape)
+            if (chosen[0], chosen[1], list(chosen[2])) != encode(world, action):
+                raise Different(f"{here}: bot: Python {encode(world, action)} Rust {chosen}")
+            encoded = encode(world, action)
+            world.execute(action, validate_action=False)
+            mirror.execute(encoded, tape=chance.take())
+            same(world, mirror, f"{here}: after {action}")
+            values.check(world, mirror, here)
+            steps += 1
+        seen["games played"] = seen.get("games played", 0) + 1
+        seen["games won"] = seen.get("games won", 0) + (world.winning_color() is not None)
+    return steps, seen
+
+
 def run(worker, jobs, processes):
     start = time.time()
     steps, seen = 0, {}
@@ -164,7 +237,7 @@ def run(worker, jobs, processes):
             steps += done
             for key, value in found.items():
                 seen[key] = seen.get(key, 0) + value
-            if n % 500 == 0:
+            if n % max(1, len(jobs) // 10) == 0:
                 print(f"  {n}/{len(jobs)} games, {steps} steps, {time.time() - start:.0f}s", flush=True)
     print(f"{len(jobs)} games, {steps} steps: no difference ({time.time() - start:.0f}s)")
     for key in sorted(seen):
@@ -173,13 +246,17 @@ def run(worker, jobs, processes):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["rules", "replay"])
+    ap.add_argument("what", choices=["rules", "replay", "bot"])
+    ap.add_argument("--worlds", type=int, default=2)
     ap.add_argument("--games", type=int, default=3000)
     ap.add_argument("--first", type=int, default=0)
     ap.add_argument("--processes", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = ap.parse_args()
     if args.what == "rules":
         run(random_game, list(range(args.first, args.first + args.games)), args.processes)
+    elif args.what == "bot":
+        count = len(load_positions())
+        run(bot_game, [(n, args.worlds) for n in range(count)], args.processes)
     else:
         paths = sorted(os.path.relpath(p, REVIEW) for p in glob.glob(os.path.join(REVIEW, "games", "*.pkl")))
         run(replay_saved, paths, args.processes)

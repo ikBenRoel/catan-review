@@ -6,6 +6,7 @@ mod board;
 mod chance;
 mod snapshot;
 mod state;
+mod value;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -95,6 +96,28 @@ impl Game {
 
     fn winner(&self) -> Option<usize> {
         self.state.winner()
+    }
+
+    /// The value function for the player in ``seat``.
+    fn value(&self, seat: usize) -> PyResult<f64> {
+        if seat >= self.state.num_players {
+            return Err(PyValueError::new_err("no such seat"));
+        }
+        guard(|| self.state.value(seat))
+    }
+
+    /// The value bot's move for the player to move.
+    #[pyo3(signature = (tape=None, seed=0))]
+    fn decide(&self, tape: Option<Vec<u32>>, seed: u64) -> PyResult<Move> {
+        let mut chance = chance(tape, seed);
+        let action = guard(|| {
+            let mut actions = Vec::new();
+            self.state.playable_actions(&mut actions);
+            assert!(!actions.is_empty(), "no moves");
+            self.state.decide(&actions, &mut chance)
+        })?;
+        used_up(&chance)?;
+        Ok(to_move(&action))
     }
 }
 

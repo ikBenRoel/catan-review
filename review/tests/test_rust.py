@@ -44,3 +44,10 @@ def test_random_games_follow_the_same_rules():
 
     for seed in range(20):
         random_game(seed)
+
+
+def test_value_bot_plays_the_same_games():
+    from compare import bot_game
+
+    for number in range(0, 278, 25):
+        bot_game((number, 1))
