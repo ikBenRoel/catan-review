@@ -464,6 +464,10 @@ def main():
                     "bw": round(m["best_win"], 3),
                     "acc": None if m["accuracy"] is None else round(m["accuracy"], 1),
                     "w": m.get("worlds", args.worlds),
+                    # Added later; resumed old checkpoints may lack them.
+                    "raw": m.get("raw"),
+                    "stderr": None if m.get("stderr") is None else round(m["stderr"], 4),
+                    "n_candidates_total": m.get("n_candidates_total"),
                     "pt": target(shadow, m["played"]),
                     "bt": target(shadow, m["best"]),
                     "alts": [

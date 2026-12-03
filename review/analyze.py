@@ -301,6 +301,11 @@ def review(
                 "accuracy": None if decided else accuracy(loss if label != "Good" else 0),
                 "seconds": round(time.time() - t0, 1),
                 "worlds": used,
+                # Raw paired results, in the order of "candidates": world i is
+                # the same sampled world for every candidate.
+                "raw": ["".join("1" if w else "0" for w in per_world[a]) for a in ranked],
+                "stderr": stderr,
+                "n_candidates_total": len(replay.playable_actions),
             }
             moments.append(moment)
             if on_moment:
