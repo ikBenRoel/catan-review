@@ -233,7 +233,8 @@ export function Moves({ view, cursor, results, rated, threshold, filter, setFilt
     if (!row || !box.current) return;
     const b = box.current.getBoundingClientRect();
     const r = row.getBoundingClientRect();
-    if (r.top < b.top || r.bottom > b.bottom) box.current.scrollTop += r.top - b.top - b.height / 3;
+    // Whole rows only: round to the row height so none is cut at the top.
+    if (r.top < b.top || r.bottom > b.bottom) box.current.scrollTop = Math.round((box.current.scrollTop + r.top - b.top - b.height / 3) / r.height) * r.height;
   }, [cursor, filter]);
   const tabs: [MoveFilter, string, number][] = [["all", "All", view.log.length], ["mine", "Mine", rated.total], ["errors", "Errors", errors]];
   return (
