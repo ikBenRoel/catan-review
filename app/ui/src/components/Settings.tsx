@@ -78,55 +78,49 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
     >
       <h3>View</h3>
       <Field label="Theme"><Choice value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={[["system", "System"], ["dark", "Dark"], ["light", "Light"]]} /></Field>
-      <Field label="Animation"><Choice value={prefs.motion} onChange={(motion) => setPrefs({ motion })} options={[["off", "Off"], ["normal", "Normal"], ["slow", "Slow"]]} /></Field>
-      <Field label="Sound" hint="Dice and pieces being placed"><Choice value={prefs.sound} onChange={(sound) => setPrefs({ sound })} options={SWITCH} /></Field>
-      <Field label="Volume">
-        <input type="range" aria-label="Volume" min="0.1" max="1" step="0.05" value={prefs.volume} disabled={!prefs.sound}
-          onChange={(e) => setPrefs({ volume: Number(e.target.value) })} onPointerUp={() => play("settlement")} />
+      <Field label="Sound">
+        <input type="range" aria-label="Volume" min="0" max="1" step="0.05" value={prefs.sound ? prefs.volume : 0}
+          onChange={(e) => { const v = Number(e.target.value); setPrefs(v > 0 ? { volume: v, sound: true } : { sound: false }); }}
+          onPointerUp={() => play("settlement")} />
       </Field>
       <Field label="Playback speed"><Choice value={prefs.speed} onChange={(speed) => setPrefs({ speed })} options={[[0.5, "0.5×"], [1, "1×"], [2, "2×"], [4, "4×"]]} /></Field>
-      <Field label="Going to your next decision" hint="Walk shows every action on the way"><Choice value={prefs.walk} onChange={(walk) => setPrefs({ walk })} options={[[true, "Walk"], [false, "Jump"]]} /></Field>
-      <Field label="A swing is" hint="Changes this big are marked on the line"><Choice value={prefs.swing} onChange={(swing) => setPrefs({ swing })} options={[[0.03, "3 pts"], [0.05, "5 pts"], [0.1, "10 pts"]]} /></Field>
-      <Field label="Playing past a swing"><Choice value={prefs.atSwing} onChange={(atSwing) => setPrefs({ atSwing })} options={[["hold", "Linger"], ["pause", "Pause"], ["carry", "Carry on"]]} /></Field>
-      <Field label="Pause at my mistakes"><Choice value={prefs.stopAtMistake} onChange={(stopAtMistake) => setPrefs({ stopAtMistake })} options={SWITCH} /></Field>
-      <Field label="Uncertainty band"><Choice value={prefs.band} onChange={(band) => setPrefs({ band })} options={SWITCH} /></Field>
-      <Field label="Ratings on the board"><Choice value={prefs.marks} onChange={(marks) => setPrefs({ marks })} options={SWITCH} /></Field>
+      <Field label="Stop playback at my mistakes"><Choice value={prefs.stopAtMistake} onChange={(stopAtMistake) => setPrefs({ stopAtMistake })} options={SWITCH} /></Field>
       <Field label="Analyse a game when it opens"><Choice value={prefs.autoAnalyse} onChange={(autoAnalyse) => setPrefs({ autoAnalyse })} options={SWITCH} /></Field>
 
-      <h3>Suggestions</h3>
+      <h3>Analysis</h3>
       <Field label="Bot that suggests a move" hint={meta.bots.find((b) => b.id === draft.bot)?.hint}>
         <select aria-label="Bot" value={String(draft.bot)} onChange={(e) => set("bot")(e.target.value)}>
           {meta.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       </Field>
-
-      <h3>Analysis</h3>
-      <Field label="Worlds per decision" hint={draft.method === "adaptive" ? "More only where the best move is unclear" : "The same number everywhere"}>
-        <Choice value={String(draft.method)} onChange={set("method")} options={[["adaptive", "Adaptive"], ["fixed", "Fixed"]]} />
-      </Field>
-      {draft.method === "adaptive" ? (
-        <>
-          <Field label="Start with">{number("start", 16)}</Field>
-          <Field label="Add per round">{number("step", 16)}</Field>
-          <Field label="At most">{number("cap", 64)}</Field>
-          <Field label="Certainty" hint="Standard errors ahead before stopping; 2 is about 95%">{number("z", 0.5)}</Field>
-        </>
-      ) : (
-        <Field label="Worlds">{number("worlds", 64)}</Field>
-      )}
       <Field label="Options per decision" hint="Your move is always included">{number("candidates")}</Field>
       <Field label="Decisions"><Choice value={String(draft.decisions)} onChange={set("decisions")} options={[["all", "All"], ["main", "Main only"]]} /></Field>
-      <Field label="Worlds per point of the line" hint="More is steadier and slower">{number("curveWorlds", 32)}</Field>
+      <details className="advanced">
+        <summary>Advanced</summary>
+        <Field label="Worlds per decision" hint={draft.method === "adaptive" ? "More only where the best move is unclear" : "The same number everywhere"}>
+          <Choice value={String(draft.method)} onChange={set("method")} options={[["adaptive", "Adaptive"], ["fixed", "Fixed"]]} />
+        </Field>
+        {draft.method === "adaptive" ? (
+          <>
+            <Field label="Start with">{number("start", 16)}</Field>
+            <Field label="Add per round">{number("step", 16)}</Field>
+            <Field label="At most">{number("cap", 64)}</Field>
+            <Field label="Certainty" hint="Standard errors ahead to stop; 2 ≈ 95%">{number("z", 0.5)}</Field>
+          </>
+        ) : (
+          <Field label="Worlds">{number("worlds", 64)}</Field>
+        )}
+        <Field label="Worlds per point of the line" hint="More is steadier and slower">{number("curveWorlds", 32)}</Field>
 
-      <h3>Machine</h3>
-      <Field label="Threads" hint={`This machine has ${meta.cores}`}>{number("threads")}</Field>
-      <Field label="Engine" hint="Rust is far faster; Python is the reference">
-        <Choice value={String(draft.engine)} onChange={set("engine")} options={meta.engines.map((e) => [e, e === "rust" ? "Rust" : "Python"] as [string, string])} />
-      </Field>
-      <Field label="Seed" hint="Which hidden worlds are drawn">{number("seed")}</Field>
-      <Field label="This game's results" hint="Throw them away and simulate again">
-        <button className="btn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
-      </Field>
+        <Field label="Threads" hint={`This machine has ${meta.cores}`}>{number("threads")}</Field>
+        <Field label="Engine" hint="Rust is far faster; Python is the reference">
+          <Choice value={String(draft.engine)} onChange={set("engine")} options={meta.engines.map((e) => [e, e === "rust" ? "Rust" : "Python"] as [string, string])} />
+        </Field>
+        <Field label="Seed" hint="Which hidden worlds are drawn">{number("seed")}</Field>
+        <Field label="This game's results" hint="Throw them away and simulate again">
+          <button className="btn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
+        </Field>
+      </details>
     </Dialog>
   );
 }

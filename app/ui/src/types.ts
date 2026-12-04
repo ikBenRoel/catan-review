@@ -116,6 +116,12 @@ export interface Option {
   played: boolean;
   best: boolean;
   suggested: boolean;
+  /** Best option only: this move and the rest of the turn after it, one text per step. */
+  plan?: string[];
+  /** Best option with a plan: where the plan's first build goes (null: no build). */
+  planAt?: Target;
+  /** Best option with a plan: where its later builds go, in order. */
+  planMore?: Target[];
 }
 
 /** The move the chosen bot would make; win is from the simulations. */
@@ -135,10 +141,15 @@ export interface Moment {
   done: boolean;
   label: Label;
   accuracy: number | null;
+  /** Best minus worst option win rate: how much the decision mattered. */
+  stakes?: number;
   playedWin: number;
   bestWin: number;
   loss: number;
   lossSe: number;
+  /** False: no option is clearly better than the played one (loss within 2 se);
+   *  then `best` marks the played move and there is no plan. Missing in old saves: true. */
+  clear?: boolean;
   advice: Advice | null;
   options: Option[];
 }
