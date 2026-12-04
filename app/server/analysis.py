@@ -474,12 +474,13 @@ class Analysis:
         """Accuracy over the analysed decisions (same rule as the page:
         stakes-weighted, analyze.game_accuracy) without working out plans."""
         decisions = self.decisions(settings)
-        moves, done = [], 0
+        moves, done, analysed = [], 0, 0
         for i in decisions:
             m = self.moments.get(i)
             if not m or m["limit"] != settings["candidates"] or not m["bits"][0]:
                 continue
             done += self.next_batch(i, settings) == 0
+            analysed += 1
             n = len(m["bits"][0])
             rates = [sum(b) / n for b in m["bits"]]
             mine = m["options"].index(self.match.decision(i, self.viewer))
@@ -489,7 +490,7 @@ class Analysis:
             _, stderr = paired(m["bits"][mine], m["bits"][best])
             moves.append((analyze.accuracy(rates[best] - rates[mine], stderr or 0.0), analyze.stakes(rates)))
         acc = analyze.game_accuracy(moves)
-        return {"accuracy": None if acc is None else round(acc, 1), "done": done, "total": len(decisions)}
+        return {"accuracy": None if acc is None else round(acc, 1), "done": done, "analysed": analysed, "total": len(decisions)}
 
     def has_work(self, settings):
         everything = range(self.match.size + 1)

@@ -22,7 +22,7 @@ export function useRated(view: View, results: Results, mainOnly: boolean) {
       .map((d) => ({ d, m: results.moments[d.i] as Moment | undefined }));
     // Weighted by stakes, as analyze.game_accuracy: decisions where every
     // option is about as good count little (MIN_STAKES = 0.02).
-    const scored = list.filter((x) => x.m && x.m.accuracy !== null && x.m.stakes != null && x.m.stakes >= 0.02);
+    const scored = list.filter((x) => x.m && x.m.accuracy !== null && x.m.stakes != null && x.m.stakes >= 0.02 - 1e-9);
     const weight = scored.reduce((s, x) => s + x.m!.stakes!, 0);
     const accuracy = weight > 0 ? scored.reduce((s, x) => s + x.m!.accuracy! * x.m!.stakes!, 0) / weight : null;
     const counts = Object.fromEntries(LABELS.map((l) => [l, list.filter((x) => x.m?.label === l).length])) as Record<Label, number>;
@@ -114,7 +114,7 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
 
 /** Another seat's accuracy, from its own (background) analysis. */
 function Other({ s }: { s?: SeatSummary }) {
-  if (!s || s.accuracy === null) return <em>{s && s.done ? "Analysing" : "Not analysed yet"}</em>;
+  if (!s || s.accuracy === null) return <em>{s && (s.analysed ?? s.done) ? "Analysing" : "Not analysed yet"}</em>;
   return <b className="num">{s.accuracy.toFixed(1)}{s.done < s.total ? <small> {Math.round((100 * s.done) / s.total)}%</small> : null}</b>;
 }
 

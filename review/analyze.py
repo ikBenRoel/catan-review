@@ -486,7 +486,7 @@ def stakes(rates):
 def game_accuracy(moves):
     """Accuracy over a game from (accuracy, stakes) pairs; None when no
     decision mattered."""
-    used = [(a, w) for a, w in moves if a is not None and w is not None and w >= MIN_STAKES]
+    used = [(a, w) for a, w in moves if a is not None and w is not None and w >= MIN_STAKES - 1e-9]  # epsilon: 2/100 must count, as on the page
     if not used:
         return None
     return sum(a * w for a, w in used) / sum(w for _, w in used)

@@ -23,6 +23,7 @@ export interface Results {
 export interface SeatSummary {
   accuracy: number | null;
   done: number;
+  analysed?: number;
   total: number;
 }
 
@@ -99,9 +100,9 @@ export function useLive(game: string | null, viewer: string | null, cursor: numb
           watch();
         } else if (m.t === "error") h.onError(m.message);
         else if (m.t === "finished") {
-          h.onFinished(m.name);
-          // Another seat of this game finished: fetch its accuracy (watch only, no analyse).
           const { game, viewer } = latest.current;
+          if (m.viewer === viewer) h.onFinished(m.name);
+          // Another seat of this game finished: fetch its accuracy (watch only, no analyse).
           if (m.game === game && m.viewer !== viewer) send({ t: "watch", game, viewer });
         }
       };

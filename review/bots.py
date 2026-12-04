@@ -27,7 +27,7 @@ PL = os.path.join(HERE, os.pardir, "third_party", "catanatron_1v1")
 
 
 #: Worlds the PeterLP123 bot votes over (it plays one sampled world at a time).
-PLANNER_WORLDS = 3  # 5 measured >2x slower than one world (about 30 ms vs 10 ms a decision)
+PLANNER_WORLDS = 1  # E21 audit: the planner reads only public state, so votes over 3 worlds never differed (0/56); 3 cost 3x
 
 
 class Cannot(Exception):
