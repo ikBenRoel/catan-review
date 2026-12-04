@@ -226,3 +226,24 @@ def test_pool_keeps_dev_buy_among_many_trades():
         assert len(gives) == len(set(gives)) or True
     twin = hidden_twin(g, 99)
     assert pick_candidates(g, VIEWER, played, random.Random(1)) == pick_candidates(twin, VIEWER, played, random.Random(1))
+
+
+def test_monopoly_result_does_not_depend_on_hidden_info():
+    """Monopoly takes the opponents' total of a resource, which is public (bank
+    and own hand are known), so a plan may go on after it."""
+    from analyze import _turn_goes_on
+    from catanatron.models.actions import Action
+
+    g = trade_position(2)
+    i = g.state.colors.index(VIEWER)
+    g.state.player_state[f"P{i}_MONOPOLY_IN_HAND"] = 1
+    g.state.player_state[f"P{i}_MONOPOLY_OWNED_AT_START"] = True
+    g.state.player_state[f"P{i}_HAS_PLAYED_DEVELOPMENT_CARD_IN_TURN"] = False
+    gains = set()
+    for seed in range(6):
+        w = sample_world(g, VIEWER, random.Random(seed))
+        a = Action(VIEWER, T.PLAY_MONOPOLY, "ORE")
+        w.execute(a, validate_action=False)
+        assert _turn_goes_on(w, a)
+        gains.add(tuple(get_player_freqdeck(w.state, VIEWER)))
+    assert len(gains) == 1, gains

@@ -95,11 +95,10 @@ _PLAN_STOP = {
 
 def _turn_goes_on(world, action):
     """After ``action`` (already executed on ``world``), may the plan go on?
-    Not after a random outcome: dice, a dev-card draw, a stolen card, or a
-    Monopoly (it takes from the sampled, not the real, hands)."""
+    Not after a random outcome: dice, a dev-card draw or a stolen card.
+    Monopoly is fine: what it takes is public (the bank and the viewer's hand
+    are known, so the opponents' total of that resource is too)."""
     if world.winning_color() is not None or action.action_type in _PLAN_STOP:
-        return False
-    if action.action_type == ActionType.PLAY_MONOPOLY:
         return False
     return not (action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None)
 
