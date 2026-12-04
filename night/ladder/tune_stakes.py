@@ -46,6 +46,10 @@ VARIANTS = {
     "spread-2se": lambda d: max(0.0, d["spread"] - 2 * d["spread_se"]),
     "best-median": lambda d: d["median"],
     "uniform": lambda d: 1.0,
+    "min(spread,.10)": lambda d: min(d["spread"], 0.10),
+    "min(spread,.20)": lambda d: min(d["spread"], 0.20),
+    "min(spread,.30)": lambda d: min(d["spread"], 0.30),
+    "sqrt(spread)": lambda d: math.sqrt(d["spread"]),
 }
 
 

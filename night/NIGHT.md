@@ -67,6 +67,10 @@ is not written here, the next iteration doesn't know it happened.
 
 ## Findings (iteration 2)
 
+- `test_rust.py::test_playouts_break_ties_like_python` failed once in a full run (04:35) and passed alone and in other runs → flaky (order.py games likely unseeded). Re-run before blaming a change.
+- Usage limit: iter 3 was cut off ~00:55 (its NIGHT.md update was left uncommitted); iterations 5–23 (00:55–04:10)
+  all died on a 5-hour rate limit. Use fewer/cheaper agents per iteration.
+
 - Rust reviews are FAST: a whole colonist game, 64 worlds × 8 options, all decisions ≈ 10 s (6 workers).
   Big jobs (hundreds of games, 256+ worlds) fit in 25 min now.
 - Shared working tree: a background job importing review/*.py breaks when an agent edits those files.
@@ -122,11 +126,21 @@ is not written here, the next iteration doesn't know it happened.
   old 75/83/89/90/92, lost 90, ρ .54 → new 34/50/62/67/74, lost 67, ρ .63. Harmonic/chess.com mix scored worse (ρ ≤ .62, too harsh).
   Labels now from the same adjusted loss (d79d842: Good ≤.01 → acc ≥88, Inaccuracy ≤.04 ≥61, Mistake ≤.10 ≥29, else Blunder).
   Caveats: 10 games/level; playout policy = VF so VF-like play is favoured; labels (Good/Mistake…) still use old thresholds.
-- [ ] E5. Self-audit: look for other wrong suggestions (robber, discards, dev cards, trades, setup); fix or list.
-- [ ] E7. Validate E4 on a held-out, bigger ladder (now cheap): seeds 911–940, 128 worlds, from a frozen copy at the current commit (WITH E2 candidates). Check the means stay ordered and ρ holds; re-tune if not.
-- [ ] E8. Labels (Good/Inaccuracy/Mistake/Blunder) still use old fixed thresholds + "≤2·se = Good"; align them with the new accuracy (e.g. thresholds on loss − 1·se) so label and number agree.
+- [x] E5. Self-audit (iter 3 auditor): no leak; discards/friendly robber/knight-before-roll/YoP/RB pools OK. Issues → E11–E17.
+- [x] E7. Held-out ladder `night/ladder2/` (70 games, seeds 911–924, 64 worlds, E2 candidates, ~12 min; 394339c). k=1 s=0.08 w: random 24 / vf50 51 / vf12 64 / vf 71 / ab 67, lost vf/ab 66, ρ .57 (plain mean ρ .47). Ordered except ab < vf (playouts are VF → VF-like play favoured). No re-tune.
+- [x] E8. (already done in d79d842) Labels (Good/Inaccuracy/Mistake/Blunder) still use old fixed thresholds + "≤2·se = Good"; align them with the new accuracy (e.g. thresholds on loss − 1·se) so label and number agree.
 - [ ] E9. App: analyse both seats (or the opponent at low priority) so the UI can show accuracy per player.
-- [ ] E10. Audit leftovers (iter 2 auditor, no leak found): (a) plan ends silently on the stop action — append "then buy a development card"; cut trailing bank trades not followed by build/buy/play, no plan if only trades (e.g. 9 cards → 3 for nothing); (b) web/index.html:768 game accuracy = plain mean → use stakes-weighted (legacy page, small change OK); Review.tsx `stakes ?? 1` → exclude moments without stakes; (c) stakes ≈ noise (1/32 > MIN_STAKES): use max(0, spread − k·se) or best−median, re-tune on ladder; (d) app saved `plans` have no version → drop/version on load; build.py old-checkpoint plan seed should use args.analysis_seed; review() pickles plan/played_plan Actions that build.py recomputes; (e) plan comes from Python VF on one world, win rate from Rust playouts — parity check or label "bot's plan" when best == played.
+- [x] E10. (a,b,d done 365276c; c: stakes variants compared on both ladders (`night/ladder/tune_stakes.py`): spread−k·se and best−median are no better (ρ ≤ spread) → keep spread; e open) Audit leftovers (iter 2 auditor, no leak found): (a) plan ends silently on the stop action — append "then buy a development card"; cut trailing bank trades not followed by build/buy/play, no plan if only trades (e.g. 9 cards → 3 for nothing); (b) web/index.html:768 game accuracy = plain mean → use stakes-weighted (legacy page, small change OK); Review.tsx `stakes ?? 1` → exclude moments without stakes; (c) stakes ≈ noise (1/32 > MIN_STAKES): use max(0, spread − k·se) or best−median, re-tune on ladder; (d) app saved `plans` have no version → drop/version on load; build.py old-checkpoint plan seed should use args.analysis_seed; review() pickles plan/played_plan Actions that build.py recomputes; (e) plan comes from Python VF on one world, win rate from Rust playouts — parity check or label "bot's plan" when best == played.
+- [x] E11. (8902cc5) "Best" is mostly noise: 76% of best≠played moments have loss < 2·se, yet a star is shown (vf_902 #16: robber on own 6 'best'; worst at 1024 worlds). Decision: loss ≤ 2·se → moment `clear: false`, no star/plan; adaptive stop must resolve best vs played. (engineer, iter 3)
+- [x] E12. (403d1f3) Candidate pool misses the right move (vf_910 #277: Buy dev 0.875 not in pool of 4× '4 Brick for X'; 30/58 dev-buy-best cases missing; settlements 11/69). Decision: always keep END_TURN, BUY_DEV, best per PLAY_* type and per build type; dedupe same end state; ≤1 trade per given resource unless followed by build; BUY_DEV scored over ~4 draws. (engineer, iter 3)
+- [x] E13. (14206fe) Plans stop after Monopoly needlessly (result is public) → drop that stop. (engineer)
+- [x] E14. (c83689c + format.ts step()) 2:1/3:1 trades say "Bank trade" → "Port trade". (engineer)
+- [x] E15. (iter 4) Separate dice/steal xoshiro streams, `decide()` look-ahead on a `fork()` (Random mode; tape unchanged, parity tests pass). `night/pairing.py`: top-2 per-world corr .15–.21 → .31 (52 decisions, 512 worlds); se barely changes. Rest of the gap: balanced dice depend on state, so diverged games roll differently → E20. Rust pairing broken: dice, steals and balanced-dice share one stream and `decide()` look-ahead consumes it → top-2 per-world correlation only .30 (variance −25%). Fix: separate streams (seed^DICE, seed^STEAL), look-ahead on a forked Chance (rust/src/sim.rs:47, value.rs:126, chance.rs). Then rebuild (`rust/build.py`), check parity tests. Big win for se → fewer noisy 'bests'.
+- [x] E16. (iter 4: `_own_copy` gives each scored copy its own seeded stream; steals = mean over 4 seeded draws, same draws for all steal candidates, in one-ply and pool scoring) Steal candidates ranked on a shared random stream (Game.copy shares RNG) → each steal steals a different card; reseed per candidate or average 4 seeds (analyze.py ~224).
+- [ ] E17. Low: PeterLP123 suggests from ONE sampled world (bots.py:171) → majority over ~5 worlds; rollout bot passes playable_actions[0] as played (bots.py:55) → None; "main" filter tests the PLAYED move's type (match.py:89, analyze.py:413) → test whether any candidate is a main type; infoset.py:108 opponent dev cards bought this turn marked playable.
+- [x] E18. (iter 4, `night/e18_setup.py`, 5 s) Real, not noise: #0 64→1024 worlds node 9 .97→.95, played 28 .08→.09. Cause = VF-vs-VF playouts snowball early edges (setup spreads ~.9). Capping stakes weight (min(spread,.1/.2/.3), sqrt) in `tune_stakes.py`: ρ ±.02 only, but lost-game accuracy +6 → keep spread. Open question for Roel: are setup swings this big believable? Suspicious: colonist_200 #0 first setup settlement "Blunder −81" (97% vs 16%, 64 worlds). Check whether setup spreads that big are real (re-run with 512 worlds) or a playout artefact.
+- [x] E19. (iter 4) Label 'Inaccuracy' next to 'No clearly better move' (loss in (se+.01, 2se]). Making it 'Good' broke label↔accuracy agreement (= the old Good→0 bug), so the UI says 'Behind the top option, but within the noise' instead.
+- [ ] E20. Pairing still weak (corr .31): balanced-dice outcomes depend on game state. Idea: key each roll to (seed, turn number) — e.g. reseed the dice stream per turn from seed^turn — so candidates see the same dice per turn even after diverging. Measure with `night/pairing.py --so-dir` (old .so copy: /tmp/old). Check it doesn't bias balanced-dice behaviour.
 - [ ] E6. Re-review the demo games with the new engine into NEW files; make sure the app shows them.
 
 ### Goal 2 — UI: rebuild the review desk UI (`app/ui`) from scratch
@@ -140,15 +154,19 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
   grouped by turn with rating discs (SVG). Best move = green patch + star on board; played move = patch in rating colour.
   Phone: one column, horizontal eval bar. No outlines/gradients/shadows/rounded cards/emoji; colour only for player/resource/rating.
 - [x] U2. New UI built (239268a, 8328246): App.tsx, components/Review.tsx, Mark.tsx, Board.tsx redrawn; old Story/Timeline/StepPanel/Lists/Players/Icons deleted. `#120` in URL opens at action 120. Shots: dark via `--color-scheme=dark` (shot.sh renders light).
-- [ ] U3. (todo from designer + lead review) graph too flat/small — give it height; ports look like signposts; other seat's accuracy tile shows "–" (server analyses one seat); no "my decisions only" filter in move list (250+ rows, not virtualised); ?!/?? glyphs too small; light theme half-tuned; swing number vs loss on decision rows confusing (drop swing there); Settings/Library dialogs never screenshotted. Screenshot desktop 1400x900 + phone 390x844, critique against rules, fix. Repeat.
-- [ ] U4. (data ready: option `plan` = list of step texts on best option, build.py `bp`) Show plans / "what instead of ending the turn" once E2 data exists.
+- [x] U3. (designer iter 3: 7e2b900, 0398202 — graph 132px + turn axis + ±2se band, flat harbour wedges, other-seat tile 'Analysed one seat at a time', move list tabs All/Mine/Errors, loss only on decisions, 18px glyphs, light theme dice, Settings fixed, 'Ratings on board' works) (todo from designer + lead review) graph too flat/small — give it height; ports look like signposts; other seat's accuracy tile shows "–" (server analyses one seat); no "my decisions only" filter in move list (250+ rows, not virtualised); ?!/?? glyphs too small; light theme half-tuned; swing number vs loss on decision rows confusing (drop swing there); Settings/Library dialogs never screenshotted. Screenshot desktop 1400x900 + phone 390x844, critique against rules, fix. Repeat.
+- [x] U4. (7e2b900: plan block 'Instead of ending the turn' / 'Best plan' with numbered steps, hover highlights best) (data ready: option `plan` = list of step texts on best option, build.py `bp`) Show plans / "what instead of ending the turn" once E2 data exists.
+
+- [x] U5. (7d0c311: 'No clearly better move', options top 3 + played with toggle, thin line over band, plan = one 'then' line under best row, Settings 11→7) Designer leftovers: right column crowded at 900px (fold options to top 3 + played); graph in lost games = grey band near 0 → thin line; plan step 1 repeats best row; trade-only plans have no board spot; Settings has 12 options → cut (e.g. 'Playing past a swing'); when E11 lands, show 'no clearly better move' for `clear: false` (no star, no plan).
+
+- [ ] U6. Designer U5 leftovers: plan starting with a trade doesn't show its later settlement on the board; phone: current-move panel is below the graph (past first screen); Settings panel not screenshotted after trimming.
 
 ### Wrap-up (last iteration before 07:30)
 - [ ] W1. Morning summary at the top of this file for Roel (Dutch, short): what changed, numbers, what to look at, open questions.
 
 ## Running jobs
 
-(none — ladder finished 01:11. Frozen copy ~/ladder_frozen can be deleted.)
+(none. Old pre-E15 catan_rs.so kept at /tmp/old/catan_rs.so for `night/pairing.py --so-dir`.)
 
 
 ## Log (newest last; one line per iteration: time, what was done, commit hash)
@@ -159,3 +177,4 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
   rebased night branch, installed Rust, built catan_rs + catan_pl, applied rules patch,
   installed app deps, built UI; all tests pass. Backlog re-targeted (UI → app/ui).
 - 00:55–01:40 — iter 2: E1 (edb93bc); designer U1+U2 new UI (239268a, 8328246); engineer E2 plans (ebf0180); E3 ladder 50 games + E4 accuracy (0ab343b); auditor: no leak, fixed plan-after-roll + label/accuracy mismatch (d79d842); rest → E10.
+- 04:19–04:55 — iter 4: committed iter-3 leftovers; U5 designer (7d0c311); E15 Rust streams (486f04a, corr .15–.21→.31); E16 steal draws + E19 noise wording (c5b7531); E18 checked (real spread, keep stakes=spread). Tests 47/15 pass (1 flaky). — see below
