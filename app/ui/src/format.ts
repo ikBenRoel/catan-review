@@ -35,7 +35,9 @@ export const points = (x: number) => {
 
 /** Is this change bigger than the noise of the simulations? */
 export const real = (p: Position | undefined) => p?.d !== undefined && p.dse !== undefined && Math.abs(p.d) > 2 * p.dse;
-export const swing = (p: Position | undefined, threshold: number) => real(p) && Math.abs(p!.d!) >= threshold;
+/** Changes this big (and real) are marked on the line and lingered on in playback. */
+export const SWING = 0.05;
+export const swing = (p: Position | undefined, threshold = SWING) => real(p) && Math.abs(p!.d!) >= threshold;
 
 export function duration(seconds: number) {
   if (seconds < 90) return `${Math.max(1, Math.round(seconds))} s`;
@@ -52,5 +54,5 @@ export function download(filename: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** A step of a plan, short: "Bank trade: 4 Wool for 1 Ore" reads "4 Wool → Ore". */
-export const step = (text: string) => text.replace(/^Bank trade: (\d+) (\w+) for 1 (\w+)$/, "$1 $2 → $3");
+/** A step of a plan, short: "Bank trade: 4 Wool for 1 Ore" (or Port trade) reads "4 Wool → Ore". */
+export const step = (text: string) => text.replace(/^(?:Bank|Port) trade: (\d+) (\w+) for 1 (\w+)$/, "$1 $2 → $3");

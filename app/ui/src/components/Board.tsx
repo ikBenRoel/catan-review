@@ -158,7 +158,7 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
         </g>
       )}
       {last?.target && !played && <Spot board={board} target={last.target} kind="last" />}
-      {showBest && best && !best.played && <Spot board={board} target={best.target} kind="Best" badge="Best" />}
+      {showBest && best && !best.played && rated!.clear !== false && best.target && <Spot board={board} target={best.target} kind="Best" badge="Best" />}
       {played && <Spot board={board} target={played.target} kind={rated!.label} />}
       {frame.b.map(([n, c, kind]) => {
         const [x, y] = node(n);

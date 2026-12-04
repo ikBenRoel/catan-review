@@ -6,13 +6,9 @@ export interface Prefs {
   speed: number;
   sound: boolean;
   volume: number;
-  swing: number;
-  atSwing: "hold" | "pause" | "carry";
   stopAtMistake: boolean;
   walk: boolean;
   autoAnalyse: boolean;
-  band: boolean;
-  marks: boolean;
   /** Which rows the move list shows. */
   moves: "all" | "mine" | "errors";
 }
@@ -23,13 +19,9 @@ export const DEFAULT_PREFS: Prefs = {
   speed: 1,
   sound: true,
   volume: 0.6,
-  swing: 0.05,
-  atSwing: "hold",
   stopAtMistake: false,
   walk: true,
   autoAnalyse: true,
-  band: true,
-  marks: true,
   moves: "all",
 };
 

@@ -188,13 +188,13 @@ export function usePlayer({ view, cursor, prefs, results, mainOnly, go }: Playin
     const decision = view.decisions.find((d) => d.i === cursor - 1 && (!mainOnly || d.main));
     const label = decision && results.current.moments[decision.i]?.label;
     const bad = !!label && BAD.includes(label);
-    const big = swing(here, prefs.swing);
-    if (run.until === null && cursor !== run.from && ((big && prefs.atSwing === "pause") || (bad && prefs.stopAtMistake))) {
+    const big = swing(here);
+    if (run.until === null && cursor !== run.from && bad && prefs.stopAtMistake) {
       setRun(null);
       return;
     }
     const type = view.log[cursor - 1]?.type ?? "";
-    let ms = times(type)[1] + ((big && prefs.atSwing === "hold") || bad ? 1500 : 0);
+    let ms = times(type)[1] + (big || bad ? 1500 : 0);
     // A long walk to the next decision moves along faster.
     const hurry = run.until === null ? 1 : Math.max(1, Math.min(2.5, (run.until - run.from) / 12));
     ms /= prefs.speed * hurry;
@@ -202,7 +202,7 @@ export function usePlayer({ view, cursor, prefs, results, mainOnly, go }: Playin
     setWait(Math.round(ms));
     const t = setTimeout(() => go(cursor + 1), ms);
     return () => clearTimeout(t);
-  }, [run, cursor, view, N, prefs.speed, prefs.swing, prefs.atSwing, prefs.stopAtMistake, prefs.motion, mainOnly, go]);
+  }, [run, cursor, view, N, prefs.speed, prefs.stopAtMistake, prefs.motion, mainOnly, go]);
 
   return { playing: run !== null, until: run?.until ?? null, wait, start, stop };
 }

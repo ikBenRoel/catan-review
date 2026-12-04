@@ -79,18 +79,14 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
       <h3>View</h3>
       <Field label="Theme"><Choice value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={[["system", "System"], ["dark", "Dark"], ["light", "Light"]]} /></Field>
       <Field label="Animation"><Choice value={prefs.motion} onChange={(motion) => setPrefs({ motion })} options={[["off", "Off"], ["normal", "Normal"], ["slow", "Slow"]]} /></Field>
-      <Field label="Sound" hint="Dice and pieces being placed"><Choice value={prefs.sound} onChange={(sound) => setPrefs({ sound })} options={SWITCH} /></Field>
-      <Field label="Volume">
-        <input type="range" aria-label="Volume" min="0.1" max="1" step="0.05" value={prefs.volume} disabled={!prefs.sound}
-          onChange={(e) => setPrefs({ volume: Number(e.target.value) })} onPointerUp={() => play("settlement")} />
+      <Field label="Sound" hint="Dice and pieces; far left is off">
+        <input type="range" aria-label="Volume" min="0" max="1" step="0.05" value={prefs.sound ? prefs.volume : 0}
+          onChange={(e) => { const v = Number(e.target.value); setPrefs(v > 0 ? { volume: v, sound: true } : { sound: false }); }}
+          onPointerUp={() => play("settlement")} />
       </Field>
       <Field label="Playback speed"><Choice value={prefs.speed} onChange={(speed) => setPrefs({ speed })} options={[[0.5, "0.5×"], [1, "1×"], [2, "2×"], [4, "4×"]]} /></Field>
       <Field label="Going to your next decision" hint="Walk shows every action on the way"><Choice value={prefs.walk} onChange={(walk) => setPrefs({ walk })} options={[[true, "Walk"], [false, "Jump"]]} /></Field>
-      <Field label="A swing is" hint="Changes this big are marked on the line"><Choice value={prefs.swing} onChange={(swing) => setPrefs({ swing })} options={[[0.03, "3 pts"], [0.05, "5 pts"], [0.1, "10 pts"]]} /></Field>
-      <Field label="Playing past a swing"><Choice value={prefs.atSwing} onChange={(atSwing) => setPrefs({ atSwing })} options={[["hold", "Linger"], ["pause", "Pause"], ["carry", "Carry on"]]} /></Field>
       <Field label="Pause at my mistakes"><Choice value={prefs.stopAtMistake} onChange={(stopAtMistake) => setPrefs({ stopAtMistake })} options={SWITCH} /></Field>
-      <Field label="Uncertainty band"><Choice value={prefs.band} onChange={(band) => setPrefs({ band })} options={SWITCH} /></Field>
-      <Field label="Ratings on the board"><Choice value={prefs.marks} onChange={(marks) => setPrefs({ marks })} options={SWITCH} /></Field>
       <Field label="Analyse a game when it opens"><Choice value={prefs.autoAnalyse} onChange={(autoAnalyse) => setPrefs({ autoAnalyse })} options={SWITCH} /></Field>
 
       <h3>Suggestions</h3>

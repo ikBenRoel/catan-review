@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type PointerEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Results } from "../api";
 import { LABELS, PLAYER, RES, RESOURCES, name, pct, points, real, step, swing } from "../format";
 import type { Label, Moment, Target, View } from "../types";
@@ -44,12 +44,13 @@ export function EvalBar({ p, viewer, flat }: { p: number | undefined; viewer: st
 }
 
 /** The viewer's win chance over the whole game, with the rated mistakes on it. */
-export function Graph({ view, cursor, results, rated, band, go }: { view: View; cursor: number; results: Results; rated: Rated; band: boolean; go(i: number): void }) {
+export function Graph({ view, cursor, results, rated, go }: { view: View; cursor: number; results: Results; rated: Rated; go(i: number): void }) {
   const N = view.log.length;
   const W = 400;
   const H = 100;
   const xs = (i: number) => (i / Math.max(1, N)) * W;
-  const ys = (p: number) => H - Math.max(0, Math.min(1, p)) * H;
+  // 1 unit inset, so a line at 0% or 100% stays visible.
+  const ys = (p: number) => H - 1 - Math.max(0, Math.min(1, p)) * (H - 2);
   const { line, area, spread } = useMemo(() => {
     const pts: [number, number, number][] = [];
     for (let i = 0; i <= N; i++) {
@@ -87,10 +88,11 @@ export function Graph({ view, cursor, results, rated, band, go }: { view: View; 
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onPointerDown={scrub} onPointerMove={scrub}>
           <rect width={W} height={H} className="g-bg" />
           {area && <path d={area} className="g-area" />}
-          {band && spread && <path d={spread} className="g-band" />}
+          {spread && <path d={spread} className="g-band" />}
           {[0.25, 0.75].map((p) => <line key={p} x1="0" x2={W} y1={ys(p)} y2={ys(p)} className="g-grid" />)}
           <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
           {ticks.map((t) => <line key={t.i} x1={xs(t.i)} x2={xs(t.i)} y1="0" y2={H} className="g-grid" />)}
+          {line && <path d={`M${line}`} className="g-line" />}
           <line x1={xs(cursor)} x2={xs(cursor)} y1="0" y2={H} className="g-cursor" />
         </svg>
         <div className="g-marks">
@@ -143,6 +145,7 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
   view: View; cursor: number; results: Results; moment: Moment | undefined; isDecision: boolean;
   showBest: boolean; setShowBest(v: boolean): void; onHover(t: Target): void; more(): void;
 }) {
+  const [all, setAll] = useState(false);
   const entry = view.log[cursor - 1];
   const here = results.positions[cursor];
   if (!entry) return <section className="current"><p className="muted">Start of the game</p></section>;
@@ -162,48 +165,58 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
   }
 
   const options = [...moment.options].sort((a, b) => b.win - a.win);
-  const best = moment.options.find((o) => o.best)!;
+  const top = options[0];
   const played = moment.options.find((o) => o.played);
+  // Old saved analyses carry no `clear`: they always showed the best move.
+  const clear = moment.clear !== false;
+  const best = clear ? moment.options.find((o) => o.best && !o.played) : undefined;
+  // The plan's first step is the best option itself: show only what follows.
+  const then = best?.plan?.slice(1) ?? [];
+  const short = options.filter((o, k) => k < 3 || o.played);
+  // Folding away a single row saves nothing.
+  const foldable = options.length > short.length + 1;
+  const rows = all || !foldable ? options : short;
   const advice = moment.advice;
   return (
     <section className="current">
       <div className="c-head">
         <MarkIcon label={moment.label} size={24} />
         <b className={`c-label t-${moment.label}`}>{WORD[moment.label]}</b>
-        {moment.label !== "Decided" && moment.loss > 0.0005 && <b className="num down">{points(-moment.loss)}</b>}
+        {clear && moment.label !== "Decided" && moment.loss > 0.0005 && <b className="num down">{points(-moment.loss)}</b>}
         <span className="spacer" />
-        {!best.played && (
+        {best && best.target && (
           <button className={showBest ? "tog on" : "tog"} onClick={() => setShowBest(!showBest)} aria-pressed={showBest}>Best on board</button>
         )}
       </div>
-      {!best.played && best.plan && (
-        <div className="plan" onPointerEnter={() => onHover(best.target)} onPointerLeave={() => onHover(null)}>
-          <div className="p-head">
-            <MarkIcon label="Best" size={16} />
-            <span>{played?.text === "End the turn" ? "Instead of ending the turn" : "Best plan"}</span>
-            <span className="muted">highest estimated chance to win</span>
-          </div>
-          <ol>{best.plan.map((t, k) => <li key={k}>{step(t)}</li>)}</ol>
-        </div>
-      )}
+      {!clear && moment.label !== "Decided" && <p className="c-note muted">No clearly better move</p>}
       <table className="opts">
         <tbody>
-          {options.map((o, k) => (
-            <tr key={k} className={o.played ? "played" : undefined} onPointerEnter={() => onHover(o.target)} onPointerLeave={() => onHover(null)}>
-              <td className="o-mark">{o.played ? <MarkIcon label={moment.label} size={18} /> : o.best ? <MarkIcon label="Best" size={18} /> : null}</td>
-              <td className="o-text">
-                {o.text}
-                {o.suggested && <small className="bot" title={`${advice?.bot ?? "The bot"} suggests this`}>bot</small>}
-              </td>
-              <td className="num o-win">{pct(o.win)}</td>
-              <td className="num o-d muted">{o.best ? "" : points(o.win - best.win)}</td>
-            </tr>
+          {rows.map((o, k) => (
+            <Fragment key={k}>
+              <tr className={o.played ? "played" : undefined} onPointerEnter={() => onHover(o.target)} onPointerLeave={() => onHover(null)}
+                title={o === best ? "Highest estimated chance to win" : undefined}>
+                <td className="o-mark">{o.played ? <MarkIcon label={moment.label} size={18} /> : o === best ? <MarkIcon label="Best" size={18} /> : null}</td>
+                <td className="o-text">
+                  {o.text}
+                  {o.suggested && <small className="bot" title={`${advice?.bot ?? "The bot"} suggests this`}>bot</small>}
+                </td>
+                <td className="num o-win">{pct(o.win)}</td>
+                <td className="num o-d muted">{o === top ? "" : points(o.win - top.win)}</td>
+              </tr>
+              {o === best && then.length > 0 && (
+                <tr className="o-then" onPointerEnter={() => onHover(o.target)} onPointerLeave={() => onHover(null)}>
+                  <td />
+                  <td colSpan={3}><span className="muted">then</span> {then.map(step).join(" · ")}</td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
       <div className="c-foot muted">
         <span className="num">{moment.n ? `${moment.n} worlds` : ""}</span>
-        {advice?.reason && <span title={advice.reason}>{advice.bot}: {advice.reason}</span>}
+        {foldable && <button className="link" onClick={() => setAll(!all)}>{all ? "Top 3" : `All ${options.length} options`}</button>}
+        {advice?.reason && <span className="c-why" title={advice.reason}>{advice.bot}: {advice.reason}</span>}
         <span className="spacer" />
         {moment.done && <button className="link" onClick={more}>More worlds</button>}
       </div>

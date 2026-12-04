@@ -143,6 +143,9 @@ export interface Moment {
   bestWin: number;
   loss: number;
   lossSe: number;
+  /** False: no option is clearly better than the played one (loss within 2 se);
+   *  then `best` marks the played move and there is no plan. Missing in old saves: true. */
+  clear?: boolean;
   advice: Advice | null;
   options: Option[];
 }

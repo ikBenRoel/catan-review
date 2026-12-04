@@ -5,7 +5,7 @@ import { Board } from "./components/Board";
 import { Library } from "./components/Library";
 import { Current, EvalBar, Graph, Moves, Strip, Summary, useRated } from "./components/Review";
 import { Settings } from "./components/Settings";
-import { download, duration } from "./format";
+import { SWING, download, duration } from "./format";
 import { stored, useMotion, usePrefs } from "./prefs";
 import { useCues, usePlayer, useStep } from "./replay";
 import { setVolume, unlock } from "./sound";
@@ -224,17 +224,17 @@ export default function App() {
             <div className="table">
               <EvalBar p={here?.p} viewer={view.viewer} />
               <EvalBar p={here?.p} viewer={view.viewer} flat />
-              <Board view={view} cursor={cursor} moment={prefs.marks ? moment : undefined} showBest={showBest} hover={hover} />
+              <Board view={view} cursor={cursor} moment={moment} showBest={showBest} hover={hover} />
             </div>
             <Strip view={view} cursor={cursor} seat={me} rolling={step.rolling ? step.impact : 0} />
           </div>
           <aside className="side">
             <Summary view={view} rated={rated} setViewer={setViewer} />
-            <Graph view={view} cursor={cursor} results={results} rated={rated} band={prefs.band} go={manual} />
+            <Graph view={view} cursor={cursor} results={results} rated={rated} go={manual} />
             <Current view={view} cursor={cursor} results={results} moment={moment} isDecision={counted}
               showBest={showBest} setShowBest={setShowBest} onHover={setHover}
               more={() => live.send({ t: "deepen", game: view.id, viewer: view.viewer, i: cursor - 1 })} />
-            <Moves view={view} cursor={cursor} results={results} rated={rated} threshold={prefs.swing}
+            <Moves view={view} cursor={cursor} results={results} rated={rated} threshold={SWING}
               filter={prefs.moves} setFilter={(moves) => setPrefs({ moves })} go={manual} />
             <nav className="controls">
               <button className="icon" onClick={() => manual(0)} aria-label="Start" title="Start (Home)"><ChevronFirst /></button>
