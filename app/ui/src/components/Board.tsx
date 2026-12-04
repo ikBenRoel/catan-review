@@ -83,15 +83,22 @@ function at(board: BoardData, target: NonNullable<Target>) {
 }
 
 /** A filled patch where a move went, in its rating's colour, with the mark. */
-function Spot({ board, target, kind, badge, later }: { board: BoardData; target: Target; kind: Label | "last" | "hover"; badge?: Label; later?: boolean }) {
+function Spot({ board, target, kind, badge, later }: { board: BoardData; target: Target; kind: Label | "last" | "hover"; badge?: Label; later?: number }) {
   if (!target) return null;
   if (later) {
-    // A later build of the plan: smaller and fainter than its first step.
+    // A later build of the plan: smaller and fainter than its first step, with
+    // its place in the plan (the first build carries the star).
     const { x, y, line } = at(board, target);
-    return line ? (
-      <line className="b-spot" x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke={`var(--${kind})`} strokeWidth="9" opacity=".4" />
-    ) : (
-      <circle className="b-spot" cx={x} cy={y} r={S * 0.24} fill={`var(--${kind})`} opacity=".4" />
+    return (
+      <g className="b-spot b-later">
+        {line ? (
+          <line x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke={`var(--${kind})`} strokeWidth="9" opacity=".4" />
+        ) : (
+          <circle cx={x} cy={y} r={S * 0.24} fill={`var(--${kind})`} opacity=".4" />
+        )}
+        <circle cx={x} cy={y} r="7.5" fill={`var(--${kind})`} />
+        <text x={x} y={y + 3.6} textAnchor="middle">{later}</text>
+      </g>
     );
   }
   const { x, y, line, tile } = at(board, target);
@@ -184,7 +191,7 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
         </g>
       )}
       {last?.target && !played && <Spot board={board} target={last.target} kind="last" />}
-      {showBest && planMore.map((t, k) => <Spot key={`m${k}`} board={board} target={t} kind="Best" later />)}
+      {showBest && planMore.map((t, k) => <Spot key={`m${k}`} board={board} target={t} kind="Best" later={k + 2} />)}
       {showBest && shownBest && shownBest.target && <Spot board={board} target={shownBest.target} kind="Best" badge="Best" />}
       {showBest && planAt && <Spot board={board} target={planAt} kind="Best" badge={shownBest?.target ? undefined : "Best"} />}
       {played && <Spot board={board} target={played.target} kind={rated!.label} />}
