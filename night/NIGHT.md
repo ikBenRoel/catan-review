@@ -176,7 +176,7 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 
 ## Running jobs
 
-(none running. ladder3 done; games in ~/ladder3_frozen/review/games, frozen review/ at 64c3a45 there.)
+(none running. ladder3 stopped before its last game (w256/ab_935 missing, no "DONE" in log; 14/15 used); games in ~/ladder3_frozen/review/games, frozen review/ at 64c3a45 there.)
 
 (E15 catan_rs.so copy at /tmp/e15. Old pre-E15 catan_rs.so kept at /tmp/old/catan_rs.so for `night/pairing.py --so-dir`.)
 
