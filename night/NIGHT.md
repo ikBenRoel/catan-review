@@ -177,4 +177,4 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
   rebased night branch, installed Rust, built catan_rs + catan_pl, applied rules patch,
   installed app deps, built UI; all tests pass. Backlog re-targeted (UI → app/ui).
 - 00:55–01:40 — iter 2: E1 (edb93bc); designer U1+U2 new UI (239268a, 8328246); engineer E2 plans (ebf0180); E3 ladder 50 games + E4 accuracy (0ab343b); auditor: no leak, fixed plan-after-roll + label/accuracy mismatch (d79d842); rest → E10.
-- 04:19–04:55 — iter 4: committed iter-3 leftovers; U5 designer (7d0c311); E15 Rust streams (486f04a, corr .15–.21→.31); E16 steal draws + E19 noise wording (c5b7531); E18 checked (real spread, keep stakes=spread). Tests 47/15 pass (1 flaky). — see below
+- 04:19–04:55 — iter 4: committed iter-3 leftovers; U5 designer (7d0c311); E15 Rust streams (486f04a, corr .15–.21→.31); E16 steal draws + E19 noise wording (c5b7531); E18 checked (real spread, keep stakes=spread). Tests 47/15 pass (1 flaky). — 85b8776
