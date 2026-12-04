@@ -159,14 +159,13 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
   const entry = view.log[cursor - 1];
   const here = results.positions[cursor];
   if (!entry) return <section className="current"><p className="muted">Start of the game</p></section>;
-  const who = name(view.colors[entry.by], view.viewer);
 
   if (!isDecision || !moment) {
     return (
       <section className="current">
         <div className="c-head">
           <i className="sq" style={{ background: PLAYER[view.colors[entry.by]] }} />
-          <span className="c-text">{who} · {entry.text}</span>
+          <span className="c-text">{entry.text}</span>
           {real(here) && <b className={here!.d! > 0 ? "num up" : "num down"}>{points(here!.d!)}</b>}
         </div>
         {isDecision && <p className="muted">Not rated yet</p>}
