@@ -190,3 +190,15 @@ def test_noisy_best_is_not_shown():
     clear = dict(base, loss=0.1)
     assert build.shown_best(clear) == trade
     assert build.shown_best(dict(base, clear=True)) == trade
+
+
+def test_port_trade_wording():
+    import build
+
+    g, _ = find_case()
+    build.VIEWER = VIEWER
+    four = ("SHEEP",) * 4 + ("ORE",)
+    two = ("SHEEP",) * 2 + (None, None, "ORE")
+    mk = lambda v: type("A", (), {"action_type": T.MARITIME_TRADE, "value": v})()
+    assert build.choice_text(g, mk(four)) == "Bank trade: 4 Wool for 1 Ore"
+    assert build.choice_text(g, mk(two)) == "Port trade: 2 Wool for 1 Ore"

@@ -31,7 +31,7 @@ from .settings import DATA, write_json
 
 SAVED = os.path.join(DATA, "analysis")
 COARSE = 48  # first pass over the whole line
-PLAN_VERSION = 3  # bump when the plan logic changes: saved plans of other versions are dropped on load
+PLAN_VERSION = 4  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
 def mix(*parts):

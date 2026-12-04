@@ -187,7 +187,8 @@ def describe(game, action, result=None, viewer_view=True):
         return f"{who} discarded"
     if a == T.MARITIME_TRADE:
         give = [r for r in v[:4] if r]
-        return f"{who} traded {len(give)} {RES_NAME[give[0]]} with the bank for 1 {RES_NAME[v[4]]}"
+        where = "with the bank" if len(give) == 4 else "at a port"
+        return f"{who} traded {len(give)} {RES_NAME[give[0]]} {where} for 1 {RES_NAME[v[4]]}"
     if a == T.OFFER_TRADE:
         return f"{who} offered {cards(v[:5])} for {cards(v[5:10])}"
     if a == T.ACCEPT_TRADE:
@@ -240,7 +241,8 @@ def choice_text(game, action):
         return f"Robber on {tile_label(game, coord)}" + (f", steal from {cname(victim)}" if victim else "")
     if a == T.MARITIME_TRADE:
         give = [r for r in v[:4] if r]
-        return f"Bank trade: {len(give)} {RES_NAME[give[0]]} for 1 {RES_NAME[v[4]]}"
+        kind_ = "Bank" if len(give) == 4 else "Port"  # 4:1 is the bank, 3:1 / 2:1 a port
+        return f"{kind_} trade: {len(give)} {RES_NAME[give[0]]} for 1 {RES_NAME[v[4]]}"
     if a == T.ACCEPT_TRADE:
         return f"Accept: give {cards(v[5:10])}, get {cards(v[:5])}"
     if a == T.REJECT_TRADE:
