@@ -768,8 +768,11 @@ function tab(dec) {
 function scored() { return D.moments.filter(m => m.acc != null); }
 function buildSummary() {
   const s = scored();
-  const acc = s.reduce((a, m) => a + m.acc, 0) / Math.max(1, s.length);
-  $("acc").textContent = s.length ? acc.toFixed(1) : "–";
+  // stakes-weighted like analyze.game_accuracy; decisions with stakes < 0.02 or none are skipped
+  const w = s.filter(m => m.stakes != null && m.stakes >= 0.02);
+  const wsum = w.reduce((a, m) => a + m.stakes, 0);
+  const acc = w.reduce((a, m) => a + m.acc * m.stakes, 0) / wsum;
+  $("acc").textContent = wsum > 0 ? acc.toFixed(1) : "–";
   const dec = D.moments.length - s.length;
   $("accNote").textContent = `${s.length} decisions scored` + (dec ? `, ${dec} after the game was decided` : "");
   $("counts").innerHTML = LABELS.map(l => {

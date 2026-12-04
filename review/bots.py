@@ -8,6 +8,7 @@ These bots only give advice. The win chances of a review still come from games
 that the value bot plays out (analyze.py).
 """
 
+import collections
 import functools
 import importlib.util
 import json
@@ -23,6 +24,10 @@ from infoset import sample_world
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PL = os.path.join(HERE, os.pardir, "third_party", "catanatron_1v1")
+
+
+#: Worlds the PeterLP123 bot votes over (it plays one sampled world at a time).
+PLANNER_WORLDS = 1  # E21 audit: the planner reads only public state, so votes over 3 worlds never differed (0/56); 3 cost 3x
 
 
 class Cannot(Exception):
@@ -51,7 +56,7 @@ def _rollout(n):
 
     def decide(world, color, seed, threads, engine):
         rng = random.Random(seed)
-        options = analyze.pick_candidates(world, color, world.playable_actions[0], rng, 5)
+        options = analyze.pick_candidates(world, color, None, rng, 5)
         rates = analyze.estimate(world, color, options, n, rng, workers=threads, engine=engine)
         return max(options, key=rates.get)
 
@@ -127,21 +132,33 @@ def _planner(mid, opening):
         if state.is_resolving_trade or state.current_prompt in generate.TRADE_PROMPTS:
             raise Cannot("it doesn't trade with players")
         _public_belief()
-        game = catan_pl.RustGame.from_python_game(world, seed=1)
         open_params, mid_params = _params()
-        kind, value = game.choose_hybrid_move(
-            list(mid_params),
-            open_params=list(open_params),
-            mid_nnue=_weights(mid),
-            open_nnue=_weights(opening),
-            spsa_weight=1.0,
-            nnue_weight=18.0,
-            open_spsa_weight=0.5,
-            open_nnue_weight=20.0,
-            beam_width=12,
-            max_depth=4,
-        )
         index = {c: i for i, c in enumerate(state.colors)}
+        votes = []  # one answer per sampled world, in order
+        for k in range(PLANNER_WORLDS):
+            if k == 0:
+                w = world
+            else:
+                # another guess at the hidden cards, from what the viewer sees
+                w = sample_world(world, color, random.Random(f"planner-{seed}-{k}"))
+                w.playable_actions = generate_playable_actions(w.state)
+            game = catan_pl.RustGame.from_python_game(w, seed=1)
+            kind, value = game.choose_hybrid_move(
+                list(mid_params),
+                open_params=list(open_params),
+                mid_nnue=_weights(mid),
+                open_nnue=_weights(opening),
+                spsa_weight=1.0,
+                nnue_weight=18.0,
+                open_spsa_weight=0.5,
+                open_nnue_weight=20.0,
+                beam_width=12,
+                max_depth=4,
+            )
+            votes.append((kind, value))
+        counts = collections.Counter(repr(v) for v in votes)
+        top = max(counts.values())
+        kind, value = next(v for v in votes if counts[repr(v)] == top)  # a tie goes to the first world
         for action in world.playable_actions:
             if _as_theirs(action, index) == (kind, value):
                 return action

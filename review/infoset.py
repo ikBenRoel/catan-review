@@ -55,6 +55,17 @@ def _public_record(record, viewer):
     return record
 
 
+def bought_this_turn(state, color):
+    """Development cards ``color`` has bought since the last END_TURN (public)."""
+    n = 0
+    for record in reversed(state.action_records):
+        if record.action.action_type == ActionType.END_TURN:
+            break
+        if record.action.color == color and record.action.action_type == ActionType.BUY_DEVELOPMENT_CARD:
+            n += 1
+    return n
+
+
 def sample_world(game, viewer, rng: random.Random):
     """Return an independent game copy where all information hidden from
     ``viewer`` is re-sampled with ``rng``.
@@ -104,8 +115,14 @@ def sample_world(game, viewer, rng: random.Random):
         ps[f"{k}_ACTUAL_VICTORY_POINTS"] = (
             ps[f"{k}_VICTORY_POINTS"] + ps[f"{k}_{VICTORY_POINT}_IN_HAND"]
         )
+        # A card bought this turn can't be played this turn. The number bought
+        # is public (the log shows the buy, not the card); which of the dealt
+        # cards are the new ones is random.
+        fresh = hands[color][:]
+        rng.shuffle(fresh)
+        fresh = fresh[: bought_this_turn(state, color)]
         for card in PLAYABLE_DEV_CARDS:
-            ps[f"{k}_{card}_OWNED_AT_START"] = ps[f"{k}_{card}_IN_HAND"] > 0
+            ps[f"{k}_{card}_OWNED_AT_START"] = ps[f"{k}_{card}_IN_HAND"] > fresh.count(card)
     state.development_listdeck = dev_pool
 
     # Resources: redistribute the opponents' combined cards, same counts each.

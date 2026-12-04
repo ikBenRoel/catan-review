@@ -7,6 +7,7 @@ DEVELOPMENT_CARDS, tiles indexes in the map's land tiles.
 """
 
 import functools
+import os
 import random
 
 from catanatron.models.board import STATIC_GRAPH
@@ -174,7 +175,11 @@ def wins(worlds, viewer, candidates, seeds, turn_cap, threads):
     for world, seed in zip(worlds, seeds):
         jobs.append((snapshot(world), [encode(world, a) for a in candidates], seed))
         seat = world.state.color_to_index[viewer]
-    return [[winner == seat for winner, _ in result] for result in catan_rs.playouts(jobs, turn_cap, threads)]
+    # experiment knob (E24): noisy playouts; default 0 = plain value bot
+    eps = float(os.environ.get("CATAN_PLAYOUT_EPS", "0") or 0)
+    noise = os.environ.get("CATAN_PLAYOUT_NOISE", "uniform") or "uniform"
+    results = catan_rs.playouts(jobs, turn_cap, threads, eps, noise)
+    return [[winner == seat for winner, _ in result] for result in results]
 
 
 class Recorder(random.Random):

@@ -31,6 +31,10 @@ from .settings import DATA, write_json
 
 SAVED = os.path.join(DATA, "analysis")
 COARSE = 48  # first pass over the whole line
+# Bump when the win estimates change (candidate pool, playout streams, steal
+# draws...): analyses of another version get a new file, the old file stays.
+ENGINE_VERSION = 3  # 2: night E12 pool, E15 dice/steal streams, E16 steal draws; 3: E17 planner vote, fresh opponent dev cards
+PLAN_VERSION = 7  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
 def mix(*parts):
@@ -145,7 +149,7 @@ class Analysis:
         self.engine = engine
         self.seed = seed
         self.key = (match.id, viewer.value, engine, seed)
-        self.path = os.path.join(SAVED, f"{match.id}-{viewer.value}-{engine}-{seed}.json")
+        self.path = os.path.join(SAVED, f"{match.id}-{viewer.value}-{engine}-{seed}-v{ENGINE_VERSION}.json")
         self.positions = {}  # i -> bits
         self.moments = {}  # i -> {"limit", "options", "bits", "goal", "words", "advice"}
         self.dirty = False
@@ -178,6 +182,12 @@ class Analysis:
                 "goal": m.get("goal", 0),
                 "words": self.match.describe_choices(i, self.viewer, options),
                 "advice": {k: v for k, v in m.get("advice", {}).items() if v["action"] in m["options"]},
+                # Plans of an older plan logic (no/other version) are dropped, worked out again.
+                "plans": (
+                    {k: v for k, v in m.get("plans", {}).items() if k in m["options"]}
+                    if m.get("plans_v") == PLAN_VERSION
+                    else {}
+                ),
             }
 
     def save(self):
@@ -194,6 +204,8 @@ class Analysis:
                         "bits": [encode_bits(b) for b in m["bits"]],
                         "goal": m["goal"],
                         "advice": m["advice"],
+                        "plans": m.get("plans", {}),
+                        "plans_v": PLAN_VERSION,
                     }
                     for i, m in self.moments.items()
                 },
@@ -277,6 +289,7 @@ class Analysis:
             "bits": [bytearray() for _ in options],
             "goal": 0,
             "words": self.match.describe_choices(i, self.viewer, options),
+            "plans": {},  # repr(option) -> {texts, at} of the turn plan that starts with it
             "advice": {},  # bot -> {"action": repr, "by": bot that answered, "reason"}
         }
         self.moments[i] = m
@@ -314,7 +327,17 @@ class Analysis:
         if mean is None:
             return False
         best = rates[first]
-        return mean > z * se or best < 0.02 or best > 0.98 or (abs(mean) < 0.03 and se < 0.015)
+        if best < 0.02 or best > 0.98:
+            return True
+        if not analyze.pair_resolved(mean, se, z):
+            return False
+        # The leader against the played move must be resolved too.
+        played = self.match.decision(i, self.viewer)
+        mine = m["options"].index(played) if played in m["options"] else None
+        if mine is None or mine in (first, second):
+            return True
+        m2, se2 = paired(m["bits"][mine], m["bits"][first])
+        return m2 is not None and analyze.pair_resolved(m2, se2, z)
 
     def run_moment(self, i, settings):
         batch = self.next_batch(i, settings)
@@ -370,6 +393,18 @@ class Analysis:
             m["goal"] = min(8192, len(m["bits"][0]) + extra)
             self.dirty = True
 
+    def plan(self, i, m, action):
+        """{"texts": ``action`` plus the rest of the turn after it, "at": the
+        target of its first build, "more": targets of later builds}, or None when it is a single step. Worked
+        out once per option and kept."""
+        key = repr(action)
+        plans = m.setdefault("plans", {})
+        if key not in plans:
+            texts, ats = self.match.describe_plan(i, self.viewer, action, mix(self.seed, "plan", i))
+            plans[key] = {"texts": texts, "at": ats[0] if ats else None, "more": ats[1:]} if len(texts) > 1 else {}
+            self.dirty = True
+        return plans[key] or None
+
     def moment_report(self, i, settings):
         m = self.moments.get(i)
         if not m or m["limit"] != settings["candidates"] or not m["bits"][0]:
@@ -386,6 +421,10 @@ class Analysis:
         stderr = stderr or 0.0
         decided = rates[best] < 0.02 or rates[mine] > 0.98
         label = "Decided" if decided else analyze.label_for(loss, stderr)
+        clear = analyze.clearly_better(loss, stderr)
+        # Not clearly better than the played move: no star, no plan.
+        shown = best if clear else mine
+        plan = self.plan(i, m, m["options"][best]) if clear else None
         given = m["advice"].get(settings["bot"])
         suggested, advice = None, None
         if given:
@@ -397,17 +436,19 @@ class Analysis:
                 "reason": given["reason"],
                 "win": round(rates[suggested], 4),
                 "same": suggested == mine,
-                "best": suggested == best,
+                "best": suggested == shown,
             }
         return {
             "n": n,
             "done": self.next_batch(i, settings) == 0,
             "label": label,
-            "accuracy": None if decided else round(analyze.accuracy(loss if label != "Good" else 0), 1),
+            "accuracy": None if decided else round(analyze.accuracy(loss, stderr), 1),
+            "stakes": round(analyze.stakes(rates), 4),
             "playedWin": round(rates[mine], 4),
             "bestWin": round(rates[best], 4),
             "loss": round(loss, 4),
             "lossSe": round(stderr, 4),
+            "clear": clear,
             "advice": advice,
             "options": [
                 {
@@ -415,8 +456,9 @@ class Analysis:
                     "win": round(rates[c], 4),
                     "se": round(proportion(m["bits"][c])[1], 4),
                     "played": c == mine,
-                    "best": c == best,
+                    "best": c == shown,
                     "suggested": c == suggested,
+                    **({"plan": plan["texts"], "planAt": plan["at"], "planMore": plan.get("more", [])} if c == best and plan else {}),
                 }
                 for c in order
             ],
@@ -427,6 +469,34 @@ class Analysis:
     def decisions(self, settings):
         main = settings["decisions"] == "main"
         return [i for i in range(self.match.size) if self.match.decision(i, self.viewer, main) is not None]
+
+    def summary(self, settings):
+        """Accuracy over the analysed decisions (same rule as the page:
+        stakes-weighted, analyze.game_accuracy) without working out plans."""
+        decisions = self.decisions(settings)
+        moves, done, analysed = [], 0, 0
+        for i in decisions:
+            m = self.moments.get(i)
+            if not m or m["limit"] != settings["candidates"] or not m["bits"][0]:
+                continue
+            done += self.next_batch(i, settings) == 0
+            analysed += 1
+            n = len(m["bits"][0])
+            rates = [sum(b) / n for b in m["bits"]]
+            mine = m["options"].index(self.match.decision(i, self.viewer))
+            best = max(range(len(rates)), key=lambda c: (rates[c], c == mine))
+            if rates[best] < 0.02 or rates[mine] > 0.98:
+                continue  # decided: not rated, as in moment_report
+            _, stderr = paired(m["bits"][mine], m["bits"][best])
+            moves.append((analyze.accuracy(rates[best] - rates[mine], stderr or 0.0), analyze.stakes(rates)))
+        acc = analyze.game_accuracy(moves)
+        return {"accuracy": None if acc is None else round(acc, 1), "done": done, "analysed": analysed, "total": len(decisions)}
+
+    def has_work(self, settings):
+        everything = range(self.match.size + 1)
+        if any(self.position_count(i) < settings["curveWorlds"] for i in everything):
+            return True
+        return any(self.next_batch(i, settings) for i in self.decisions(settings))
 
     def snapshot(self, settings):
         return {

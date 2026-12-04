@@ -12,7 +12,7 @@
 Live, from the page:  watch {game, viewer} · focus {i} · analyse {game, viewer}
                       stop {game, viewer} · pause {paused} · deepen {game, viewer, i}
                       reset {game, viewer}
-Live, to the page:    snapshot · update · status · settings · finished · error
+Live, to the page:    snapshot · update · seat · status · settings · finished · error
 """
 
 import asyncio

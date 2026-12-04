@@ -86,7 +86,7 @@ class Match:
         game = self.positions()[i]
         if action.color != viewer or len(game.playable_actions) <= 1:
             return None
-        if main_only and action.action_type not in analyze.REVIEWED:
+        if main_only and not analyze.is_main(action, game.playable_actions):
             return None
         action = analyze.normalize(action, game.playable_actions)
         return action if action in game.playable_actions else None
@@ -97,6 +97,17 @@ class Match:
             build.VIEWER = viewer
             game = self.positions()[i]
             return [{"text": build.choice_text(game, a), "target": build.target(game, a)} for a in actions]
+
+    def describe_plan(self, i, viewer, action, seed):
+        """Text of ``action`` and the rest of the viewer's turn after it, each
+        step described where it is played (a world sampled for the viewer),
+        and the board targets of the plan's builds in order (empty without one)."""
+        with _words:
+            build.VIEWER = viewer
+            game = self.positions()[i]
+            steps, texts = analyze.plan_for(game, viewer, action, seed, describe=build.choice_text)
+            ats = [t for a in steps if build.kind(a) == "build" for t in [build.target(game, a)] if t]
+            return texts, ats
 
     # ---------------------------------------------------------------- view
 
@@ -139,7 +150,7 @@ class Match:
                             "kind": kind,
                             "text": shown["text"],
                             "target": shown["target"],
-                            "main": played.action_type in analyze.REVIEWED,
+                            "main": analyze.is_main(played, game.playable_actions),
                             "options": len(game.playable_actions),
                         }
                     )

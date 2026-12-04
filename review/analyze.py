@@ -18,7 +18,8 @@ import time
 
 from catanatron.game import Game
 from catanatron.models.player import Color
-from catanatron.models.enums import ActionType
+from catanatron.models.enums import ActionPrompt, ActionType
+from catanatron.state_functions import get_player_freqdeck
 from catanatron.players.value import ValueFunctionPlayer, get_value_fn
 
 from infoset import sample_world
@@ -43,13 +44,25 @@ REVIEWED = {
     ActionType.END_TURN,
 }
 
+def is_main(played, playable_actions, types=None):
+    """True if the decision is a main one: the played move is of one of
+    ``types`` (default REVIEWED), or any playable action is a build, buy,
+    robber move or dev-card play (bank trades and End turn alone don't count).
+    Shared by review() and the app."""
+    types = REVIEWED if types is None else types
+    options = set(types) - {ActionType.MARITIME_TRADE, ActionType.END_TURN}
+    return played.action_type in types or any(a.action_type in options for a in playable_actions)
+
+
 MAX_CANDIDATES = 5
 PLAYOUT_TURN_CAP = 250  # extra turns per playout before calling it unfinished
 
-LABELS = [  # (max loss in win chance, label)
-    (0.03, "Good"),
-    (0.07, "Inaccuracy"),
-    (0.15, "Mistake"),
+LABELS = [  # (max loss in win chance, minus ACC_K standard errors; label)
+    # Chosen so label and accuracy agree: Good >= 88, Inaccuracy >= 61,
+    # Mistake >= 29, Blunder below (see accuracy()).
+    (0.01, "Good"),
+    (0.04, "Inaccuracy"),
+    (0.10, "Mistake"),
     (1.01, "Blunder"),
 ]
 
@@ -81,22 +94,249 @@ def playout(world):
 # -------------------------------------------------------------- evaluation
 
 
+# Actions that end a turn plan: the outcome after them is random (or it is
+# somebody else's move), so the plan is not carried on past them.
+_PLAN_STOP = {
+    ActionType.END_TURN,
+    ActionType.ROLL,
+    ActionType.BUY_DEVELOPMENT_CARD,
+}
+
+
+def _turn_goes_on(world, action):
+    """After ``action`` (already executed on ``world``), may the plan go on?
+    Not after a random outcome: dice, a dev-card draw or a stolen card.
+    Monopoly is fine: what it takes is public (the bank and the viewer's hand
+    are known, so the opponents' total of that resource is too)."""
+    if world.winning_color() is not None or action.action_type in _PLAN_STOP:
+        return False
+    return not (action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None)
+
+
+def continue_turn(world, viewer, max_steps=20, on_step=None, on_stop=None):
+    """Plays ``viewer``'s own turn on ``world`` (a sampled copy, changed in
+    place) with the value-bot policy, until it would end the turn, roll, buy a
+    development card (random draw), steal from someone (random card), or the
+    game is over. Follow-up prompts of the viewer's own actions that need no
+    randomness (robber after a Knight, free roads) are played too.
+
+    Returns the executed actions. ``on_step(world, action)``, when given, is
+    called just before each action is executed (to describe it in place).
+    ``on_stop(world, action)`` gets the random action (roll, development card)
+    the turn stopped at; it is not executed."""
+    done = []
+    for _ in range(max_steps):
+        if world.winning_color() is not None:
+            break
+        state = world.state
+        if state.current_color() != viewer:
+            break
+        if state.current_prompt not in (ActionPrompt.PLAY_TURN, ActionPrompt.MOVE_ROBBER):
+            break
+        actions = world.playable_actions
+        if not actions:
+            break
+        player = _policy[viewer]
+        action = _policy_decide(player, world, actions)
+        if action.action_type in _PLAN_STOP:
+            if on_stop and action.action_type != ActionType.END_TURN:
+                on_stop(world, action)
+            break
+        if on_step:
+            on_step(world, action)
+        world.execute(action, validate_action=False)
+        done.append(action)
+        if not _turn_goes_on(world, action):
+            break
+    return done
+
+
+_PLAN_PAYOFF = {
+    ActionType.BUILD_ROAD,
+    ActionType.BUILD_SETTLEMENT,
+    ActionType.BUILD_CITY,
+    ActionType.BUY_DEVELOPMENT_CARD,
+    ActionType.PLAY_KNIGHT_CARD,
+    ActionType.PLAY_MONOPOLY,
+    ActionType.PLAY_YEAR_OF_PLENTY,
+    ActionType.PLAY_ROAD_BUILDING,
+}
+
+
+def trim_plan(steps, texts=None):
+    """Cuts trailing bank/port trades that no build, buy or play follows (a
+    trade for nothing is noise). The first step always stays."""
+    n = len(steps)
+    while n > 1 and steps[n - 1].action_type == ActionType.MARITIME_TRADE:
+        n -= 1
+    return (steps[:n], texts[:n]) if texts is not None else steps[:n]
+
+
+def plan_for(game, viewer, action, seed, describe=None):
+    """``action`` followed by what the viewer's policy would do with the rest
+    of the turn, on a world sampled for ``viewer`` (no hidden information).
+    A random action the turn stops at (roll, development card) is the last
+    step, not executed. Trailing trades that lead to nothing are cut.
+    With ``describe(game, action) -> text`` the plan is returned as texts
+    worked out on the world each step is played in."""
+    world = sample_world(game, viewer, random.Random(seed))
+    texts = []
+    steps = [action]
+    if describe:
+        texts.append(describe(world, action))
+    world.execute(action, validate_action=False)
+    if _turn_goes_on(world, action):
+
+        stopped = []
+        steps += continue_turn(
+            world,
+            viewer,
+            on_step=(lambda w, a: texts.append(describe(w, a))) if describe else None,
+            on_stop=lambda w, a: stopped.append((a, describe(w, a) if describe else None)),
+        )
+        for a, text in stopped:
+            steps.append(a)
+            if describe:
+                texts.append(text)
+    return trim_plan(steps, texts) if describe else trim_plan(steps)
+
+
+PREFILTER = 30
+
+
+def plan_seed_for(analysis_seed, index):
+    """Seed of the world a decision's plans are shown on (not drawn from the
+    review's rng, so plans don't change which worlds are simulated)."""
+    return random.Random(f"plan-{analysis_seed}-{index}").getrandbits(64)
+
+
+_BUILD_TYPES = (ActionType.BUILD_CITY, ActionType.BUILD_SETTLEMENT, ActionType.BUILD_ROAD)
+_PLAY_TYPES = (
+    ActionType.PLAY_KNIGHT_CARD,
+    ActionType.PLAY_MONOPOLY,
+    ActionType.PLAY_YEAR_OF_PLENTY,
+    ActionType.PLAY_ROAD_BUILDING,
+)
+BUY_DRAWS = 4  # reseeded dev-card draws a buy is averaged over
+
+
+STEAL_DRAWS = 4  # seeded stolen cards a steal is averaged over
+
+
+def _own_copy(world, seed):
+    """A copy of ``world`` with its own random stream. ``Game.copy`` shares
+    ``state.random``, so without this every candidate would draw the next
+    card from one stream (each steal stealing something else)."""
+    w = world.copy()
+    w.state.random = random.Random(seed)
+    return w
+
+
+def _is_steal(a):
+    return a.action_type == ActionType.MOVE_ROBBER and a.value[1] is not None
+
+
+def _end_state(world, viewer):
+    """What a continuation leaves the viewer with: buildings and hand."""
+    state = world.state
+    buildings = tuple(sorted((k.value if hasattr(k, "value") else str(k), tuple(sorted(map(str, v))))
+                             for k, v in state.buildings_by_color[viewer].items()))
+    return buildings, tuple(get_player_freqdeck(state, viewer))
+
+
+def _score_candidate(world, viewer, a):
+    """(value, end state, steps) of ``a`` and the rest of the viewer's turn on
+    the sampled ``world``. A development-card buy is random, so it is the mean
+    over BUY_DRAWS reseeded draws from the (sampled) deck."""
+    if a.action_type == ActionType.BUY_DEVELOPMENT_CARD:
+        total = 0.0
+        for k in range(BUY_DRAWS):
+            w = _own_copy(world, f"draw-{k}")
+            random.Random(f"draw-{k}").shuffle(w.state.development_listdeck)
+            w.execute(a, validate_action=False)
+            continue_turn(w, viewer)
+            total += _value_fn(w, viewer)
+        return total / BUY_DRAWS, None, 1, []
+    if _is_steal(a):
+        # The stolen card is random: mean over STEAL_DRAWS seeded draws, the
+        # same draws for every steal candidate.
+        total = 0.0
+        for k in range(STEAL_DRAWS):
+            w = _own_copy(world, f"steal-{k}")
+            w.execute(a, validate_action=False)
+            total += _value_fn(w, viewer)
+        return total / STEAL_DRAWS, None, 1, []
+    w = _own_copy(world, "move")
+    w.execute(a, validate_action=False)
+    done = []
+    if _turn_goes_on(w, a):
+        done = continue_turn(w, viewer)
+    return _value_fn(w, viewer), _end_state(w, viewer), 1 + len(done), done
+
+
 def pick_candidates(game, viewer, played, rng, max_candidates=None):
+    """The moves to compare. Each is scored by the value function after the
+    move and the rest of the viewer's turn (``continue_turn``), so "trade, then
+    build a city" can beat moves that look better one ply ahead.
+
+    The pool always holds: the played move, the best-scored move, ending the
+    turn, buying a development card, the best build of each kind and the best
+    play of each development card (in that priority when slots run short); the
+    rest is filled by score. Moves whose continuation ends in the same state
+    (buildings and hand) are one candidate (the shortest plan), and a bank/port
+    trade is only kept once per resource given unless a build, buy or play
+    follows it."""
     max_candidates = max_candidates or MAX_CANDIDATES
     actions = list(game.playable_actions)
     if len(actions) <= max_candidates:
         return actions
     # Rank on a sampled world so the ranking can't peek either.
     world = sample_world(game, viewer, random.Random(rng.getrandbits(64)))
-    scored = []
+    one_ply = []
     for a in actions:
-        w = world.copy()
-        w.execute(a, validate_action=False)
-        scored.append((_value_fn(w, viewer), a))
+        draws = STEAL_DRAWS if _is_steal(a) else 1
+        total = 0.0
+        for k in range(draws):
+            w = _own_copy(world, f"steal-{k}")
+            w.execute(a, validate_action=False)
+            total += _value_fn(w, viewer)
+        one_ply.append((total / draws, a))
+    one_ply.sort(key=lambda x: x[0], reverse=True)
+    pool = [a for _, a in one_ply[:PREFILTER]]
+    always = (ActionType.MARITIME_TRADE, ActionType.END_TURN, ActionType.BUY_DEVELOPMENT_CARD) + _BUILD_TYPES + _PLAY_TYPES
+    for a in actions:
+        if a not in pool and (a.action_type in always or a == played):
+            pool.append(a)
+    scored = []  # (value, action, end state, steps, pays off)
+    for a in pool:
+        value, end, steps, done = _score_candidate(world, viewer, a)
+        pays = any(x.action_type in _PLAN_PAYOFF for x in done)
+        scored.append((value, a, end, steps, pays))
     scored.sort(key=lambda x: x[0], reverse=True)
-    top = [a for _, a in scored[:max_candidates]]
-    if played not in top:
-        top.append(played)
+    kept, seen, gave = [], {}, set()  # seen: end state -> (steps, action) of the kept one
+    for value, a, end, steps, pays in scored:
+        if a != played and a.action_type == ActionType.MARITIME_TRADE and not pays:
+            if a.value[0] in gave:
+                continue
+            gave.add(a.value[0])
+        if end is not None and end in seen:
+            old_steps, old = seen[end]
+            if a != played and (old == played or old_steps <= steps):
+                continue  # same outcome as a kept move with a shorter plan (or the played one)
+            kept = [k for k in kept if k[1] != old]  # this one is the shorter plan / the played move
+        if end is not None:
+            seen[end] = (steps, a)
+        kept.append((value, a, end))
+    order = [a for _, a, _ in kept]
+    forced = ([played] if played is not None else []) + [order[0]]
+    for t in (ActionType.END_TURN, ActionType.BUY_DEVELOPMENT_CARD):
+        forced += [a for a in order if a.action_type == t][:1]
+    for t in _BUILD_TYPES + _PLAY_TYPES:
+        forced += [a for a in order if a.action_type == t][:1]
+    top = []
+    for a in forced + order:
+        if a not in top and len(top) < max_candidates:
+            top.append(a)
     return top
 
 
@@ -153,10 +393,28 @@ def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=F
     return rates
 
 
-def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=32, cap=256, z=2.0, engine="python"):
+# A "best" move is only shown (star, plan) when it beats the played move by more
+# than BEST_Z paired standard errors; otherwise it is mostly noise.
+BEST_Z = 2.0
+
+
+def clearly_better(loss, stderr):
+    """Is the best move really better than the played one (loss > BEST_Z * se)?"""
+    return loss > BEST_Z * stderr
+
+
+def pair_resolved(mean, se, z):
+    """The stop rule for one pair: clearly different, or clearly about equal."""
+    return mean > z * se or (abs(mean) < 0.03 and se < 0.015)
+
+
+def estimate_adaptive(
+    game, viewer, candidates, rng, workers=1, start=32, step=32, cap=256, z=2.0, engine="python", played=None
+):
     """Like estimate(), but adds worlds only while the answer is unclear: stop
     once the leading move is ahead of the runner-up by more than ``z`` times
     the (paired) noise, the position is decided, or ``cap`` worlds are used.
+    With ``played``, the leader against that move must be resolved too.
     Returns (rates, per_world, worlds used)."""
     per_world = {a: [] for a in candidates}
     n, batch = 0, min(start, cap)
@@ -173,27 +431,62 @@ def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=3
         m = sum(diffs) / n
         se = math.sqrt(sum((d - m) ** 2 for d in diffs) / max(1, n - 1) / n)
         best = rates[first]
-        if m > z * se or best < 0.02 or best > 0.98 or (abs(m) < 0.03 and se < 0.015):
+        if best < 0.02 or best > 0.98:
             return rates, per_world, n
+        if m > z * se or (abs(m) < 0.03 and se < 0.015):
+            ok = True
+            if played in per_world and played not in (first, second) and first != played:
+                d2 = [b - s for b, s in zip(per_world[first], per_world[played])]
+                m2 = sum(d2) / n
+                se2 = math.sqrt(sum((d - m2) ** 2 for d in d2) / max(1, n - 1) / n)
+                ok = pair_resolved(m2, se2, z)
+            if ok:
+                return rates, per_world, n
         batch = min(step, cap - n)
 
 
 def label_for(loss, stderr):
-    # A loss inside the noise of the estimate is not called a mistake.
+    """Label from the same noise-adjusted loss as accuracy(): a loss inside
+    ACC_K standard errors is not called a mistake."""
     if loss <= 0:
         return "Best"
-    if loss <= 2 * stderr:
-        return "Good"
+    adj = loss - ACC_K * stderr
     for limit, name in LABELS:
-        if loss <= limit:
+        if adj <= limit:
             return name
     return "Blunder"
 
 
-def accuracy(loss):
-    """chess.com's move accuracy formula, applied to win-chance loss in
-    percentage points."""
-    return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss * 100) - 3.1669))
+# Accuracy, tuned on the strength ladder (night/ladder/tune_acc.py: 50 Colonist
+# 1v1 games, RED = Random / value bot with 50% and 12% random moves / value bot /
+# AlphaBeta). Per move: 100*exp(-loss_adj/ACC_SCALE), where loss_adj subtracts
+# ACC_K standard errors (the best of several noisy rates is biased up). A game:
+# the mean weighted by stakes (spread of the option rates), so decisions where
+# every move is about as good count little. Ladder means: 34 / 50 / 62 / 67 / 74.
+ACC_K = 1.0
+ACC_SCALE = 0.08
+MIN_STAKES = 0.02
+
+
+def accuracy(loss, stderr=0.0):
+    """Accuracy of one move from its loss in win chance (0..1)."""
+    adj = max(0.0, loss - ACC_K * stderr)
+    return 100.0 * math.exp(-adj / ACC_SCALE)
+
+
+def stakes(rates):
+    """How much this decision could matter: best minus worst option rate."""
+    rates = list(rates)
+    return max(rates) - min(rates) if rates else 0.0
+
+
+def game_accuracy(moves):
+    """Accuracy over a game from (accuracy, stakes) pairs; None when no
+    decision mattered."""
+    used = [(a, w) for a, w in moves if a is not None and w is not None and w >= MIN_STAKES - 1e-9]  # epsilon: 2/100 must count, as on the page
+    if not used:
+        return None
+    return sum(a * w for a, w in used) / sum(w for _, w in used)
 
 
 # -------------------------------------------------------------- game flow
@@ -250,7 +543,7 @@ def review(
         action = record.action
         if (
             action.color == viewer
-            and (reviewed is None or action.action_type in reviewed)
+            and (reviewed is None or is_main(action, replay.playable_actions, reviewed))
             and len(replay.playable_actions) > 1
             # Offers come from the demo's trade driver, not from the engine's
             # list of choices, so there is nothing to compare them with yet.
@@ -266,7 +559,7 @@ def review(
             candidates = pick_candidates(replay, viewer, action, rng, max_candidates)
             if method == "adaptive":
                 rates, per_world, used = estimate_adaptive(
-                    replay, viewer, candidates, rng, workers, engine=engine, **(adaptive or {})
+                    replay, viewer, candidates, rng, workers, engine=engine, played=action, **(adaptive or {})
                 )
             else:
                 used = n_worlds
@@ -288,19 +581,28 @@ def review(
             # decided and there is nothing to learn from comparing moves.
             decided = p_best < 0.02 or p_played > 0.98
             label = "Decided" if decided else label_for(loss, stderr)
+            plan_seed = plan_seed_for(analysis_seed, index)
             moment = {
+                "plan_seed": plan_seed,
                 "index": index,
                 "turn": replay.state.num_turns,
                 "played": action,
                 "best": best,
+                "clear": clearly_better(loss, stderr),
                 "candidates": [(a, rates[a]) for a in ranked],
                 "played_win": p_played,
                 "best_win": p_best,
                 "loss": loss,
                 "label": label,
-                "accuracy": None if decided else accuracy(loss if label != "Good" else 0),
+                "accuracy": None if decided else accuracy(loss, stderr),
+                "stakes": stakes(rates.values()),
                 "seconds": round(time.time() - t0, 1),
                 "worlds": used,
+                # Raw paired results, in the order of "candidates": world i is
+                # the same sampled world for every candidate.
+                "raw": ["".join("1" if w else "0" for w in per_world[a]) for a in ranked],
+                "stderr": stderr,
+                "n_candidates_total": len(replay.playable_actions),
             }
             moments.append(moment)
             if on_moment:
