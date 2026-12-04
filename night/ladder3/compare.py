@@ -1,12 +1,12 @@
 """E23: mid-game (turn > 1) loss and game accuracy per level at 64 vs 256 worlds.
-usage: .venv/bin/python night/ladder3/compare.py"""
+usage: .venv/bin/python night/ladder3/compare.py [dir ...]   (default w64 w256; E24 adds e24_*)"""
 import glob, os, statistics as st, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "ladder"))
 from tune_setup import decisions, acc
 from tune_acc import spearman
 
-for w in ("w64", "w256"):
+for w in sys.argv[1:] or ("w64", "w256"):
     xs, ys, mx, my = [], [], [], []
     for i, lv in enumerate(("vf50", "vf", "ab")):
         g = [decisions(p) for p in sorted(glob.glob(os.path.join(HERE, w, f"{lv}_*.json")))]
