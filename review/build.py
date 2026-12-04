@@ -270,12 +270,24 @@ def choice_text(game, action):
     return a.value
 
 
+def shown_best(m):
+    """The move to star: the best one only when it is clearly better than the
+    played move (analyze.clearly_better), else the played move itself."""
+    if "clear" in m:
+        clear = m["clear"]
+    else:  # old checkpoint
+        clear = analyze.clearly_better(m["loss"], m.get("stderr") or 0.0)
+    return m["best"] if clear else m["played"]
+
+
 def plan_text(game, m, analysis_seed=0):
     """The best move with the rest of the turn the policy would play after it,
     e.g. "Bank trade: 4 Wool for 1 Ore, then City on ...". None for one step."""
     seed = m.get("plan_seed")
     if seed is None:
         seed = analyze.plan_seed_for(analysis_seed, m["index"])
+    if shown_best(m) == m["played"]:
+        return None
     _, texts = analyze.plan_for(game, VIEWER, m["best"], seed, describe=choice_text)
     return ", then ".join(texts) if len(texts) > 1 else None
 
@@ -468,8 +480,11 @@ def main():
                     "label": m["label"],
                     "kind": kind(m["played"]),
                     "played": choice_text(shadow, m["played"]),
-                    "best": choice_text(shadow, m["best"]),
-                    "same": m["played"] == m["best"],
+                    "best": choice_text(shadow, shown_best(m)),
+                    "same": m["played"] == shown_best(m),
+                    # Added with E11: the noisy top move is not shown as best unless clear.
+                    "clear": shown_best(m) != m["played"],
+                    "top": choice_text(shadow, m["best"]),
                     "pw": round(m["played_win"], 3),
                     "bw": round(m["best_win"], 3),
                     "acc": None if m["accuracy"] is None else round(m["accuracy"], 1),
@@ -481,7 +496,7 @@ def main():
                     "n_candidates_total": m.get("n_candidates_total"),
                     "bp": plan_text(shadow, m, args.analysis_seed),
                     "pt": target(shadow, m["played"]),
-                    "bt": target(shadow, m["best"]),
+                    "bt": target(shadow, shown_best(m)),
                     "alts": [
                         {"t": choice_text(shadow, a), "w": round(w, 3), "played": a == m["played"]}
                         for a, w in m["candidates"]

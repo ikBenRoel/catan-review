@@ -173,3 +173,20 @@ def test_plan_ends_with_the_random_stop_action(monkeypatch):
         (a for a in acts if a.action_type == T.MARITIME_TRADE), real(p, w, acts)))
     steps, _ = plan_for(g, VIEWER, trade, 1, describe=lambda gm, a: "x")
     assert steps == [trade]
+
+
+def test_noisy_best_is_not_shown():
+    """A best move within 2 standard errors of the played move gets no star and no plan."""
+    import analyze
+    import build
+
+    assert not analyze.clearly_better(0.04, 0.025)
+    assert analyze.clearly_better(0.06, 0.025)
+    g, ore_trades = find_case()
+    played, trade = g.playable_actions[0], ore_trades[0]
+    base = {"index": 0, "played": played, "best": trade, "loss": 0.04, "stderr": 0.025}
+    assert build.shown_best(base) == played
+    assert build.plan_text(g, base) is None
+    clear = dict(base, loss=0.1)
+    assert build.shown_best(clear) == trade
+    assert build.shown_best(dict(base, clear=True)) == trade

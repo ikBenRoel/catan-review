@@ -287,10 +287,28 @@ def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=F
     return rates
 
 
-def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=32, cap=256, z=2.0, engine="python"):
+# A "best" move is only shown (star, plan) when it beats the played move by more
+# than BEST_Z paired standard errors; otherwise it is mostly noise.
+BEST_Z = 2.0
+
+
+def clearly_better(loss, stderr):
+    """Is the best move really better than the played one (loss > BEST_Z * se)?"""
+    return loss > BEST_Z * stderr
+
+
+def pair_resolved(mean, se, z):
+    """The stop rule for one pair: clearly different, or clearly about equal."""
+    return mean > z * se or (abs(mean) < 0.03 and se < 0.015)
+
+
+def estimate_adaptive(
+    game, viewer, candidates, rng, workers=1, start=32, step=32, cap=256, z=2.0, engine="python", played=None
+):
     """Like estimate(), but adds worlds only while the answer is unclear: stop
     once the leading move is ahead of the runner-up by more than ``z`` times
     the (paired) noise, the position is decided, or ``cap`` worlds are used.
+    With ``played``, the leader against that move must be resolved too.
     Returns (rates, per_world, worlds used)."""
     per_world = {a: [] for a in candidates}
     n, batch = 0, min(start, cap)
@@ -307,8 +325,17 @@ def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=3
         m = sum(diffs) / n
         se = math.sqrt(sum((d - m) ** 2 for d in diffs) / max(1, n - 1) / n)
         best = rates[first]
-        if m > z * se or best < 0.02 or best > 0.98 or (abs(m) < 0.03 and se < 0.015):
+        if best < 0.02 or best > 0.98:
             return rates, per_world, n
+        if m > z * se or (abs(m) < 0.03 and se < 0.015):
+            ok = True
+            if played in per_world and played not in (first, second) and first != played:
+                d2 = [b - s for b, s in zip(per_world[first], per_world[played])]
+                m2 = sum(d2) / n
+                se2 = math.sqrt(sum((d - m2) ** 2 for d in d2) / max(1, n - 1) / n)
+                ok = pair_resolved(m2, se2, z)
+            if ok:
+                return rates, per_world, n
         batch = min(step, cap - n)
 
 
@@ -426,7 +453,7 @@ def review(
             candidates = pick_candidates(replay, viewer, action, rng, max_candidates)
             if method == "adaptive":
                 rates, per_world, used = estimate_adaptive(
-                    replay, viewer, candidates, rng, workers, engine=engine, **(adaptive or {})
+                    replay, viewer, candidates, rng, workers, engine=engine, played=action, **(adaptive or {})
                 )
             else:
                 used = n_worlds
@@ -455,6 +482,7 @@ def review(
                 "turn": replay.state.num_turns,
                 "played": action,
                 "best": best,
+                "clear": clearly_better(loss, stderr),
                 "candidates": [(a, rates[a]) for a in ranked],
                 "played_win": p_played,
                 "best_win": p_best,

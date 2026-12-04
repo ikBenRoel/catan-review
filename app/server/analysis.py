@@ -31,7 +31,7 @@ from .settings import DATA, write_json
 
 SAVED = os.path.join(DATA, "analysis")
 COARSE = 48  # first pass over the whole line
-PLAN_VERSION = 2  # bump when the plan logic changes: saved plans of other versions are dropped on load
+PLAN_VERSION = 3  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
 def mix(*parts):
@@ -324,7 +324,17 @@ class Analysis:
         if mean is None:
             return False
         best = rates[first]
-        return mean > z * se or best < 0.02 or best > 0.98 or (abs(mean) < 0.03 and se < 0.015)
+        if best < 0.02 or best > 0.98:
+            return True
+        if not analyze.pair_resolved(mean, se, z):
+            return False
+        # The leader against the played move must be resolved too.
+        played = self.match.decision(i, self.viewer)
+        mine = m["options"].index(played) if played in m["options"] else None
+        if mine is None or mine in (first, second):
+            return True
+        m2, se2 = paired(m["bits"][mine], m["bits"][first])
+        return m2 is not None and analyze.pair_resolved(m2, se2, z)
 
     def run_moment(self, i, settings):
         batch = self.next_batch(i, settings)
@@ -407,7 +417,10 @@ class Analysis:
         stderr = stderr or 0.0
         decided = rates[best] < 0.02 or rates[mine] > 0.98
         label = "Decided" if decided else analyze.label_for(loss, stderr)
-        plan = self.plan(i, m, m["options"][best])
+        clear = analyze.clearly_better(loss, stderr)
+        # Not clearly better than the played move: no star, no plan.
+        shown = best if clear else mine
+        plan = self.plan(i, m, m["options"][best]) if clear else None
         given = m["advice"].get(settings["bot"])
         suggested, advice = None, None
         if given:
@@ -419,7 +432,7 @@ class Analysis:
                 "reason": given["reason"],
                 "win": round(rates[suggested], 4),
                 "same": suggested == mine,
-                "best": suggested == best,
+                "best": suggested == shown,
             }
         return {
             "n": n,
@@ -431,6 +444,7 @@ class Analysis:
             "bestWin": round(rates[best], 4),
             "loss": round(loss, 4),
             "lossSe": round(stderr, 4),
+            "clear": clear,
             "advice": advice,
             "options": [
                 {
@@ -438,7 +452,7 @@ class Analysis:
                     "win": round(rates[c], 4),
                     "se": round(proportion(m["bits"][c])[1], 4),
                     "played": c == mine,
-                    "best": c == best,
+                    "best": c == shown,
                     "suggested": c == suggested,
                     **({"plan": plan} if c == best and plan else {}),
                 }
