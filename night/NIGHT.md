@@ -65,6 +65,15 @@ is not written here, the next iteration doesn't know it happened.
 - Iteration 1 (on stale code) made E1 changes; they are parked in `git stash@{0}`
   ("iter1 E1 on stale code"): look at them for ideas, re-do on the new code.
 
+## Findings (iteration 2)
+
+- Rust reviews are FAST: a whole colonist game, 64 worlds × 8 options, all decisions ≈ 10 s (6 workers).
+  Big jobs (hundreds of games, 256+ worlds) fit in 25 min now.
+- Shared working tree: a background job importing review/*.py breaks when an agent edits those files.
+  Run long jobs from a frozen copy (`git archive <hash> review | tar -x -C ~/x` + copy *.so), as run.sh does.
+- Old accuracy in the new UI: 90.3 in a LOST game with 2 blunders + 5 mistakes (colonist_200). New formula fixes the scale.
+- Ladder pkl games stay untracked in review/games/ladder_*.pkl (the review JSONs embed the game).
+
 ## Findings so far (first look, before the loop started)
 
 - `analyze.py`: a move labelled "Good" (loss within 2× stderr) gets accuracy as if
@@ -104,11 +113,20 @@ is not written here, the next iteration doesn't know it happened.
 ## Backlog (pick the top open item; mark [~] while busy, [x] done + one line result)
 
 ### Goal 1 — engine
-- [ ] E1. Store raw per-world results + candidate plans in review output (keep old fields working).
-- [ ] E2. Turn plans: rank candidates by value after finishing own turn; best move shown as plan text ("Trade 4 Wool → Ore, then City on …"). Leak test for the plan.
-- [ ] E3. Strength ladder data: save `colonist`-mode games with RED = Random, VF eps 0.5, VF eps 0.12, AlphaBeta (≥3 games each), review them (32 worlds, raw data). Must fit in 25 min (see rules): e.g. 32 worlds, "main" decisions, fewer games; split over several jobs if needed.
-- [ ] E4. New accuracy: no "Good → 0" shortcut, Catan scale, chess.com-like aggregate. Tune on E3 data so stronger bots score clearly higher and lost games aren't automatically ~95. Write the results table here.
+- [x] E1. Raw per-world bits + paired stderr + option count in build.py output (`raw`, `stderr`, `n_candidates_total`); the app already stores bits per world. (edb93bc)
+- [x] E2. Turn plans (ebf0180): `analyze.continue_turn/plan_for`, pick_candidates scores after the rest of the own turn (prefilter 30 + all bank trades + END_TURN); build.py `bp`, app option `plan` (best option). Leak test in tests/test_plans.py. Speed ≈1.03×. Example: played End turn 6% → best "Bank trade: 3 Ore for 1 Lumber, then Settlement on …" 25%. Plan = one sampled world; stops at dice/dev buy/steal.
+- [x] E3. Ladder: `review/ladder.py`, `night/ladder/run.sh` → 50 reviews in `night/ladder/*.json` (5 levels × seeds 901–910, 64 worlds, 8 options, all decisions, raw bits). ~10 min total. RED win rate vs VF: random 0, vf50 .1, vf12 .1, vf .2, ab .6.
+- [x] E4. New accuracy (0ab343b), shared in `analyze.py` (`accuracy(loss, stderr)`, `stakes`, `game_accuracy`), used by app + UI.
+  move = 100·exp(−max(0, loss − 1·se)/0.08); game = stakes-weighted mean (stakes = best−worst option rate, skip < 0.02).
+  Ladder (mean game acc, `night/ladder/tune_acc.py`): | | random | vf50 | vf12 | vf | ab | lost vf/ab | rank-corr |
+  old 75/83/89/90/92, lost 90, ρ .54 → new 34/50/62/67/74, lost 67, ρ .63. Harmonic/chess.com mix scored worse (ρ ≤ .62, too harsh).
+  Labels now from the same adjusted loss (d79d842: Good ≤.01 → acc ≥88, Inaccuracy ≤.04 ≥61, Mistake ≤.10 ≥29, else Blunder).
+  Caveats: 10 games/level; playout policy = VF so VF-like play is favoured; labels (Good/Mistake…) still use old thresholds.
 - [ ] E5. Self-audit: look for other wrong suggestions (robber, discards, dev cards, trades, setup); fix or list.
+- [ ] E7. Validate E4 on a held-out, bigger ladder (now cheap): seeds 911–940, 128 worlds, from a frozen copy at the current commit (WITH E2 candidates). Check the means stay ordered and ρ holds; re-tune if not.
+- [ ] E8. Labels (Good/Inaccuracy/Mistake/Blunder) still use old fixed thresholds + "≤2·se = Good"; align them with the new accuracy (e.g. thresholds on loss − 1·se) so label and number agree.
+- [ ] E9. App: analyse both seats (or the opponent at low priority) so the UI can show accuracy per player.
+- [ ] E10. Audit leftovers (iter 2 auditor, no leak found): (a) plan ends silently on the stop action — append "then buy a development card"; cut trailing bank trades not followed by build/buy/play, no plan if only trades (e.g. 9 cards → 3 for nothing); (b) web/index.html:768 game accuracy = plain mean → use stakes-weighted (legacy page, small change OK); Review.tsx `stakes ?? 1` → exclude moments without stakes; (c) stakes ≈ noise (1/32 > MIN_STAKES): use max(0, spread − k·se) or best−median, re-tune on ladder; (d) app saved `plans` have no version → drop/version on load; build.py old-checkpoint plan seed should use args.analysis_seed; review() pickles plan/played_plan Actions that build.py recomputes; (e) plan comes from Python VF on one world, win rate from Rust playouts — parity check or label "bot's plan" when best == played.
 - [ ] E6. Re-review the demo games with the new engine into NEW files; make sure the app shows them.
 
 ### Goal 2 — UI: rebuild the review desk UI (`app/ui`) from scratch
@@ -116,17 +134,22 @@ is not written here, the next iteration doesn't know it happened.
 `types.ts`) and features that matter (replay, win-chance line, decisions, suggestion,
 settings, import); redesign layout and look completely. Do it on the night branch;
 keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
-- [ ] U1. Design brief (in this file, ≤15 lines): layout, type, palette, chess.com elements mapped to Catan (eval bar = win chance, move list with classification marks, accuracy per player, key moments, win-chance graph, best-move overlay on the board, "show best line").
-- [ ] U2. Build the new UI in app/ui/src against the existing server API (+ new fields when present).
-- [ ] U3. Screenshot desktop 1400x900 + phone 390x844, critique against rules, fix. Repeat.
-- [ ] U4. Show plans / "what instead of ending the turn" once E2 data exists.
+- [x] U1. Brief (designer): dark neutral #151617/#1c1d1f, 1px rules #2e3034, Barlow + Barlow Semi Condensed (tabular nums, bundled);
+  board left with player strips above/below + vertical eval bar; right 420px column: accuracy tiles per seat + rating counts,
+  win-chance graph (dots = key moments, scrub), current move (rating, loss, options table with win %, gap, BOT tag), move list
+  grouped by turn with rating discs (SVG). Best move = green patch + star on board; played move = patch in rating colour.
+  Phone: one column, horizontal eval bar. No outlines/gradients/shadows/rounded cards/emoji; colour only for player/resource/rating.
+- [x] U2. New UI built (239268a, 8328246): App.tsx, components/Review.tsx, Mark.tsx, Board.tsx redrawn; old Story/Timeline/StepPanel/Lists/Players/Icons deleted. `#120` in URL opens at action 120. Shots: dark via `--color-scheme=dark` (shot.sh renders light).
+- [ ] U3. (todo from designer + lead review) graph too flat/small — give it height; ports look like signposts; other seat's accuracy tile shows "–" (server analyses one seat); no "my decisions only" filter in move list (250+ rows, not virtualised); ?!/?? glyphs too small; light theme half-tuned; swing number vs loss on decision rows confusing (drop swing there); Settings/Library dialogs never screenshotted. Screenshot desktop 1400x900 + phone 390x844, critique against rules, fix. Repeat.
+- [ ] U4. (data ready: option `plan` = list of step texts on best option, build.py `bp`) Show plans / "what instead of ending the turn" once E2 data exists.
 
 ### Wrap-up (last iteration before 07:30)
 - [ ] W1. Morning summary at the top of this file for Roel (Dutch, short): what changed, numbers, what to look at, open questions.
 
 ## Running jobs
 
-(none)
+(none — ladder finished 01:11. Frozen copy ~/ladder_frozen can be deleted.)
+
 
 ## Log (newest last; one line per iteration: time, what was done, commit hash)
 
@@ -135,4 +158,4 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 - 00:15 — lead: pulled main (12 commits: Rust engine, colonist rules, review desk app),
   rebased night branch, installed Rust, built catan_rs + catan_pl, applied rules patch,
   installed app deps, built UI; all tests pass. Backlog re-targeted (UI → app/ui).
-
+- 00:55–01:40 — iter 2: E1 (edb93bc); designer U1+U2 new UI (239268a, 8328246); engineer E2 plans (ebf0180); E3 ladder 50 games + E4 accuracy (0ab343b); auditor: no leak, fixed plan-after-roll + label/accuracy mismatch (d79d842); rest → E10.
