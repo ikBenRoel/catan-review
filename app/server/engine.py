@@ -65,7 +65,18 @@ class Engine:
         with self.lock:
             with a.lock:
                 data = a.snapshot(self.settings)
-            return {"t": "snapshot", "game": a.match.id, "viewer": a.viewer.value, **data}
+            return {"t": "snapshot", "game": a.match.id, "viewer": a.viewer.value, **data, "others": self.others(a)}
+
+    def others(self, a):
+        """Accuracy of the other seats, from their own analyses (if any)."""
+        out = {}
+        for c in a.match.colors():
+            if c == a.viewer.value:
+                continue
+            b = self.analysis(a.match.id, c)
+            with b.lock:
+                out[c] = b.summary(self.settings)
+        return out
 
     def look(self, client, i):
         with self.lock:
@@ -235,6 +246,12 @@ class Engine:
                 return a, "positions", (wanted[:BUNDLE], s["curveWorlds"])
             a.save()
             self.queue.pop(0)
+            # Then the other seats, at the back of the queue, so every
+            # player gets an accuracy (only when there is work left: no loop).
+            for c in a.match.colors():
+                b = self.analysis(a.match.id, c)
+                if b is not a and b.key not in self.queue and b.has_work(s):
+                    self.queue.append(b.key)
             self.publish({"t": "finished", "game": a.match.id, "viewer": a.viewer.value, "name": a.match.name})
             self.publish(self.status())
         return None

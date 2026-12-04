@@ -33,7 +33,7 @@ SAVED = os.path.join(DATA, "analysis")
 COARSE = 48  # first pass over the whole line
 # Bump when the win estimates change (candidate pool, playout streams, steal
 # draws...): analyses of another version get a new file, the old file stays.
-ENGINE_VERSION = 2  # 2: night E12 pool, E15 dice/steal streams, E16 steal draws
+ENGINE_VERSION = 3  # 2: night E12 pool, E15 dice/steal streams, E16 steal draws; 3: E17 planner vote, fresh opponent dev cards
 PLAN_VERSION = 6  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
@@ -469,6 +469,33 @@ class Analysis:
     def decisions(self, settings):
         main = settings["decisions"] == "main"
         return [i for i in range(self.match.size) if self.match.decision(i, self.viewer, main) is not None]
+
+    def summary(self, settings):
+        """Accuracy over the analysed decisions (same rule as the page:
+        stakes-weighted, analyze.game_accuracy) without working out plans."""
+        decisions = self.decisions(settings)
+        moves, done = [], 0
+        for i in decisions:
+            m = self.moments.get(i)
+            if not m or m["limit"] != settings["candidates"] or not m["bits"][0]:
+                continue
+            done += self.next_batch(i, settings) == 0
+            n = len(m["bits"][0])
+            rates = [sum(b) / n for b in m["bits"]]
+            mine = m["options"].index(self.match.decision(i, self.viewer))
+            best = max(range(len(rates)), key=lambda c: (rates[c], c == mine))
+            if rates[best] < 0.02 or rates[mine] > 0.98:
+                continue  # decided: not rated, as in moment_report
+            _, stderr = paired(m["bits"][mine], m["bits"][best])
+            moves.append((analyze.accuracy(rates[best] - rates[mine], stderr or 0.0), analyze.stakes(rates)))
+        acc = analyze.game_accuracy(moves)
+        return {"accuracy": None if acc is None else round(acc, 1), "done": done, "total": len(decisions)}
+
+    def has_work(self, settings):
+        everything = range(self.match.size + 1)
+        if any(self.position_count(i) < settings["curveWorlds"] for i in everything):
+            return True
+        return any(self.next_batch(i, settings) for i in self.decisions(settings))
 
     def snapshot(self, settings):
         return {

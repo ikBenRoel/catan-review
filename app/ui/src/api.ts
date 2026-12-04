@@ -16,9 +16,17 @@ export interface Results {
   key: string;
   positions: Record<number, Position>;
   moments: Record<number, Moment>;
+  /** Accuracy of the other seats, from their own analyses. */
+  others: Record<string, SeatSummary>;
 }
 
-const empty = (key: string): Results => ({ key, positions: {}, moments: {} });
+export interface SeatSummary {
+  accuracy: number | null;
+  done: number;
+  total: number;
+}
+
+const empty = (key: string): Results => ({ key, positions: {}, moments: {}, others: {} });
 
 interface Handlers {
   autoAnalyse: boolean;
@@ -66,8 +74,8 @@ export function useLive(game: string | null, viewer: string | null, cursor: numb
           if (`${m.game}:${m.viewer}` !== key) continue;
           next =
             m.t === "snapshot"
-              ? { key, positions: m.positions, moments: m.moments }
-              : { key, positions: { ...next.positions, ...m.positions }, moments: { ...next.moments, ...m.moments } };
+              ? { key, positions: m.positions, moments: m.moments, others: m.others ?? {} }
+              : { ...next, positions: { ...next.positions, ...m.positions }, moments: { ...next.moments, ...m.moments } };
         }
         return next;
       });
@@ -90,7 +98,12 @@ export function useLive(game: string | null, viewer: string | null, cursor: numb
           h.onSettings(m.settings);
           watch();
         } else if (m.t === "error") h.onError(m.message);
-        else if (m.t === "finished") h.onFinished(m.name);
+        else if (m.t === "finished") {
+          h.onFinished(m.name);
+          // Another seat of this game finished: fetch its accuracy (watch only, no analyse).
+          const { game, viewer } = latest.current;
+          if (m.game === game && m.viewer !== viewer) send({ t: "watch", game, viewer });
+        }
       };
       ws.onclose = () => {
         if (socket.current !== ws) return;

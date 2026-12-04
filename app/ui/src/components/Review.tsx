@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import type { Results } from "../api";
+import type { Results, SeatSummary } from "../api";
 import { LABELS, PLAYER, RES, RESOURCES, name, pct, points, real, step, swing } from "../format";
 import type { Label, Moment, Target, View } from "../types";
 import { Die } from "./Die";
@@ -111,8 +111,14 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
   );
 }
 
+/** Another seat's accuracy, from its own (background) analysis. */
+function Other({ s }: { s?: SeatSummary }) {
+  if (!s || s.accuracy === null) return <em>{s && s.done ? "Analysing" : "Not analysed yet"}</em>;
+  return <b className="num">{s.accuracy.toFixed(1)}{s.done < s.total ? <small> {Math.round((100 * s.done) / s.total)}%</small> : null}</b>;
+}
+
 /** Accuracy and the count of each rating, for the seat under review. */
-export function Summary({ view, rated, setViewer }: { view: View; rated: Rated; setViewer(c: string): void }) {
+export function Summary({ view, rated, others, setViewer }: { view: View; rated: Rated; others: Record<string, SeatSummary>; setViewer(c: string): void }) {
   return (
     <section className="summary">
       <div className="seats">
@@ -122,7 +128,7 @@ export function Summary({ view, rated, setViewer }: { view: View; rated: Rated; 
             <button key={c} className={me ? "seat on" : "seat"} onClick={() => setViewer(c)} title={me ? "Accuracy, weighted by how much each decision mattered" : `Analyse from ${name(c)}'s seat`}>
               <i className="sq" style={{ background: PLAYER[c] }} />
               <span>{name(c)}{c === view.winner ? <small> won</small> : null}</span>
-              {me ? <b className="num">{rated.accuracy === null ? "–" : rated.accuracy.toFixed(1)}</b> : <em>Analysed one seat at a time</em>}
+              {me ? <b className="num">{rated.accuracy === null ? "–" : rated.accuracy.toFixed(1)}</b> : <Other s={others[c]} />}
             </button>
           );
         })}

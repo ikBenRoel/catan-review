@@ -229,7 +229,7 @@ export default function App() {
             <Strip view={view} cursor={cursor} seat={me} rolling={step.rolling ? step.impact : 0} />
           </div>
           <aside className="side">
-            <Summary view={view} rated={rated} setViewer={setViewer} />
+            <Summary view={view} rated={rated} others={results.others} setViewer={setViewer} />
             <Graph view={view} cursor={cursor} results={results} rated={rated} go={manual} />
             <Current view={view} cursor={cursor} results={results} moment={moment} isDecision={counted}
               showBest={showBest} setShowBest={setShowBest} onHover={setHover}
