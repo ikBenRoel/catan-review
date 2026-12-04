@@ -473,6 +473,7 @@ def main():
                     "pw": round(m["played_win"], 3),
                     "bw": round(m["best_win"], 3),
                     "acc": None if m["accuracy"] is None else round(m["accuracy"], 1),
+                    "stakes": None if m.get("stakes") is None else round(m["stakes"], 4),
                     "w": m.get("worlds", args.worlds),
                     # Added later; resumed old checkpoints may lack them.
                     "raw": m.get("raw"),

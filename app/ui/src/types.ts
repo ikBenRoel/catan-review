@@ -135,6 +135,8 @@ export interface Moment {
   done: boolean;
   label: Label;
   accuracy: number | null;
+  /** Best minus worst option win rate: how much the decision mattered. */
+  stakes?: number;
   playedWin: number;
   bestWin: number;
   loss: number;

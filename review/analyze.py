@@ -279,10 +279,36 @@ def label_for(loss, stderr):
     return "Blunder"
 
 
-def accuracy(loss):
-    """chess.com's move accuracy formula, applied to win-chance loss in
-    percentage points."""
-    return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss * 100) - 3.1669))
+# Accuracy, tuned on the strength ladder (night/ladder/tune_acc.py: 50 Colonist
+# 1v1 games, RED = Random / value bot with 50% and 12% random moves / value bot /
+# AlphaBeta). Per move: 100*exp(-loss_adj/ACC_SCALE), where loss_adj subtracts
+# ACC_K standard errors (the best of several noisy rates is biased up). A game:
+# the mean weighted by stakes (spread of the option rates), so decisions where
+# every move is about as good count little. Ladder means: 34 / 50 / 62 / 67 / 74.
+ACC_K = 1.0
+ACC_SCALE = 0.08
+MIN_STAKES = 0.02
+
+
+def accuracy(loss, stderr=0.0):
+    """Accuracy of one move from its loss in win chance (0..1)."""
+    adj = max(0.0, loss - ACC_K * stderr)
+    return 100.0 * math.exp(-adj / ACC_SCALE)
+
+
+def stakes(rates):
+    """How much this decision could matter: best minus worst option rate."""
+    rates = list(rates)
+    return max(rates) - min(rates) if rates else 0.0
+
+
+def game_accuracy(moves):
+    """Accuracy over a game from (accuracy, stakes) pairs; None when no
+    decision mattered."""
+    used = [(a, w) for a, w in moves if a is not None and w is not None and w >= MIN_STAKES]
+    if not used:
+        return None
+    return sum(a * w for a, w in used) / sum(w for _, w in used)
 
 
 # -------------------------------------------------------------- game flow
@@ -391,7 +417,8 @@ def review(
                 "best_win": p_best,
                 "loss": loss,
                 "label": label,
-                "accuracy": None if decided else accuracy(loss if label != "Good" else 0),
+                "accuracy": None if decided else accuracy(loss, stderr),
+                "stakes": stakes(rates.values()),
                 "seconds": round(time.time() - t0, 1),
                 "worlds": used,
                 # Raw paired results, in the order of "candidates": world i is
