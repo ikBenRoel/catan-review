@@ -44,6 +44,19 @@ REVIEWED = {
     ActionType.END_TURN,
 }
 
+#: What makes a position a "main" decision besides the move played: something
+#: of this kind was possible (a build, a buy, a play, a trade answer, ending the
+#: turn), so that ending the turn with a build available counts.
+_MAIN_OPTIONS = REVIEWED - {ActionType.MARITIME_TRADE, ActionType.END_TURN}
+
+
+def is_main(played, playable_actions):
+    """True if the decision is a main one: the played move is of a main type, or
+    any playable action is a build/buy/play/trade answer. Shared by review()
+    and the app."""
+    return played.action_type in REVIEWED or any(a.action_type in _MAIN_OPTIONS for a in playable_actions)
+
+
 MAX_CANDIDATES = 5
 PLAYOUT_TURN_CAP = 250  # extra turns per playout before calling it unfinished
 
@@ -318,7 +331,7 @@ def pick_candidates(game, viewer, played, rng, max_candidates=None):
             seen[end] = (steps, a)
         kept.append((value, a, end))
     order = [a for _, a, _ in kept]
-    forced = [played, order[0]]
+    forced = ([played] if played is not None else []) + [order[0]]
     for t in (ActionType.END_TURN, ActionType.BUY_DEVELOPMENT_CARD):
         forced += [a for a in order if a.action_type == t][:1]
     for t in _BUILD_TYPES + _PLAY_TYPES:
@@ -533,7 +546,7 @@ def review(
         action = record.action
         if (
             action.color == viewer
-            and (reviewed is None or action.action_type in reviewed)
+            and (reviewed is None or is_main(action, replay.playable_actions))
             and len(replay.playable_actions) > 1
             # Offers come from the demo's trade driver, not from the engine's
             # list of choices, so there is nothing to compare them with yet.

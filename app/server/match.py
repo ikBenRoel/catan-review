@@ -86,7 +86,7 @@ class Match:
         game = self.positions()[i]
         if action.color != viewer or len(game.playable_actions) <= 1:
             return None
-        if main_only and action.action_type not in analyze.REVIEWED:
+        if main_only and not analyze.is_main(action, game.playable_actions):
             return None
         action = analyze.normalize(action, game.playable_actions)
         return action if action in game.playable_actions else None
@@ -150,7 +150,7 @@ class Match:
                             "kind": kind,
                             "text": shown["text"],
                             "target": shown["target"],
-                            "main": played.action_type in analyze.REVIEWED,
+                            "main": analyze.is_main(played, game.playable_actions),
                             "options": len(game.playable_actions),
                         }
                     )

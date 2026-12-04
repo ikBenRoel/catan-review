@@ -331,7 +331,7 @@ def count_decisions(seed, mode, records, viewer, reviewed=None):
         a = rec.action
         if (
             a.color == viewer
-            and (reviewed is None or a.action_type in reviewed)
+            and (reviewed is None or analyze.is_main(a, g.playable_actions))
             and len(g.playable_actions) > 1
             and normalize(a, g.playable_actions) in g.playable_actions
         ):
