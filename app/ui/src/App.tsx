@@ -209,7 +209,7 @@ export default function App() {
         <span className="spacer" />
         {ready && <EngineStatus view={view} status={live.status} online={live.online} complete={complete} send={live.send} />}
         {view && (
-          <a className="icon" href={`/api/games/${view.id}/file`} download title="Download the game file" aria-label="Download the game file"><Download /></a>
+          <a className="icon" href={`api/games/${view.id}/file`} download title="Download the game file" aria-label="Download the game file"><Download /></a>
         )}
         {ready && <button className="btn" onClick={exportAnalysis} title="Download win chances and ratings so far">Export</button>}
         <button className="icon" onClick={() => setPanel("settings")} title="Settings" aria-label="Settings"><Gear /></button>

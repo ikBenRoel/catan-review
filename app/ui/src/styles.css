@@ -200,6 +200,11 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 2; }
 .mv-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mv-d { text-align: right; font-size: 14px; font-weight: 600; }
 .mv-mark .mark-icon { margin: 0 auto; }
+/* How the game ended: last row of the move list, and under the last action. */
+.result-line { display: flex; align-items: center; gap: 8px; min-height: 30px; font-weight: 700; }
+.result-line .num { font-size: 17px; }
+.moves .result-line { padding: 0 14px 0 44px; min-height: 26px; height: 26px; font-size: 13px; }
+.moves .result-line .num { font-size: 14px; }
 
 .controls { display: flex; align-items: center; gap: 2px; padding: 6px 10px; border-bottom: 0; }
 .controls .play { width: 44px; background: var(--text); color: var(--bg); }
@@ -266,7 +271,8 @@ input[type="search"] { width: 100%; }
   .evalbar.flat b { top: 0; bottom: 0; line-height: 18px; text-align: left; padding: 0 6px; }
   .evalbar.flat b.high { text-align: right; }
   .board { height: auto; }
-  .strip { gap: 4px 8px; }
+  .strip { gap: 4px 6px; }
+  .strip .dice { gap: 2px; }
   .s-name { min-width: 0; font-size: 14px; }
   .s-stat { font-size: 14px; gap: 3px; }
   .s-stat small { font-size: 9px; letter-spacing: 0; }

@@ -150,6 +150,19 @@ export function Summary({ view, rated, others, setViewer }: { view: View; rated:
   );
 }
 
+/** How the game ended: the winner and the final score, winner first. */
+function Result({ view }: { view: View }) {
+  if (!view.winner) return null;
+  const order = [view.winner, ...view.colors.filter((c) => c !== view.winner)];
+  return (
+    <div className="result-line">
+      <i className="sq" style={{ background: PLAYER[view.winner] }} />
+      <b>{name(view.winner, view.viewer) === "You" ? "You won" : `${name(view.winner)} won`}</b>
+      <span className="num">{order.map((c) => view.finalVP[c] ?? "–").join("–")}</span>
+    </div>
+  );
+}
+
 /** What the selected action was worth, and what was better. */
 export function Current({ view, cursor, results, moment, isDecision, showBest, setShowBest, onHover, more }: {
   view: View; cursor: number; results: Results; moment: Moment | undefined; isDecision: boolean;
@@ -169,6 +182,7 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
           {real(here) && <b className={here!.d! > 0 ? "num up" : "num down"}>{points(here!.d!)}</b>}
         </div>
         {isDecision && <p className="muted">Not rated yet</p>}
+        {cursor === view.log.length && <Result view={view} />}
       </section>
     );
   }
@@ -233,6 +247,7 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
         <span className="spacer" />
         {moment.done && <button className="link" onClick={more}>More worlds</button>}
       </div>
+      {cursor === view.log.length && <Result view={view} />}
     </section>
   );
 }
@@ -295,6 +310,7 @@ export function Moves({ view, cursor, results, rated, threshold, filter, setFilt
             </button>
           );
         })}
+        {filter === "all" && <Result view={view} />}
         {!rows.length && <p className="muted m-none">{filter === "errors" ? "No inaccuracies, mistakes or blunders" : "No rated decisions yet"}</p>}
       </div>
     </div>

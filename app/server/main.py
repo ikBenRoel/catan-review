@@ -57,7 +57,7 @@ class Hub:
             q.put_nowait(text)
 
 
-def create_app(hosts=None):
+def create_app(hosts=None, public=False):
     library = Library()
     hub = Hub()
     engine = Engine(library, hub.publish)
@@ -98,8 +98,13 @@ def create_app(hosts=None):
     def meta():
         return meta_now()
 
+    def owner_only():
+        if public:
+            raise HTTPException(403, "not on the public demo")
+
     @app.put("/api/settings")
     def put_settings(values: dict):
+        owner_only()
         return engine.change_settings(values)
 
     @app.get("/api/games")
@@ -123,6 +128,7 @@ def create_app(hosts=None):
 
     @app.delete("/api/games/{gid}")
     def remove_game(gid: str):
+        owner_only()
         library.remove(gid)
         engine.forget(gid)
         return {"ok": True}
@@ -140,6 +146,9 @@ def create_app(hosts=None):
 
     def handle(client, message, reply):
         kind = message.get("t")
+        if public and kind in ("pause", "reset"):
+            reply({"t": "error", "message": "not on the public demo"})
+            return
         if kind == "watch":
             reply(engine.watch(client, message["game"], message.get("viewer")))
             reply(engine.status())
