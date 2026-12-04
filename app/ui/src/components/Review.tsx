@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type PointerEvent } from "react";
 import type { Results } from "../api";
-import { LABELS, PLAYER, RES, RESOURCES, name, pct, points, real } from "../format";
+import { LABELS, PLAYER, RES, RESOURCES, name, pct, points, real, swing } from "../format";
 import type { Label, Moment, Target, View } from "../types";
 import { Die } from "./Die";
 import { Mark, MarkIcon } from "./Mark";
@@ -183,7 +183,7 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
 }
 
 /** Every action, grouped by turn; the viewer's rated decisions carry their mark. */
-export function Moves({ view, cursor, results, rated, go }: { view: View; cursor: number; results: Results; rated: Rated; go(i: number): void }) {
+export function Moves({ view, cursor, results, rated, threshold, go }: { view: View; cursor: number; results: Results; rated: Rated; threshold: number; go(i: number): void }) {
   const labels = useMemo(() => new Map(rated.list.filter((x) => x.m).map((x) => [x.d.i, x.m!.label])), [rated]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -198,7 +198,7 @@ export function Moves({ view, cursor, results, rated, go }: { view: View; cursor
       {view.log.map((e, k) => {
         const first = k === 0 || view.log[k - 1].turn !== e.turn;
         const label = labels.get(k);
-        const q = results.positions[k + 1];
+        const q = swing(results.positions[k + 1], threshold) ? results.positions[k + 1] : undefined;
         const mine = view.colors[e.by] === view.viewer;
         return (
           <button key={k} className={mine ? "mv mine" : "mv"} aria-current={k === cursor - 1 || undefined} onClick={() => go(k + 1)}>
@@ -232,8 +232,8 @@ export function Strip({ view, cursor, seat, rolling }: { view: View; cursor: num
       <span className="s-stat num"><small>dev</small>{p.dev}</span>
       <span className="s-stat num"><small>knights</small>{p.knights}</span>
       <span className="s-stat num"><small>road</small>{p.road}</span>
-      {p.lr && <span className="tag">Longest road</span>}
-      {p.la && <span className="tag">Largest army</span>}
+      {p.lr && <span className="tag" title="Longest road"><span className="long">Longest road</span><span className="short">LR</span></span>}
+      {p.la && <span className="tag" title="Largest army"><span className="long">Largest army</span><span className="short">LA</span></span>}
       <span className="spacer" />
       {dice && <span className="dice"><Die value={dice[0]} size={20} rolling={rolling} /><Die value={dice[1]} size={20} rolling={rolling} /></span>}
       <span className="s-vp num"><b>{vp}</b><small>/{view.vpsToWin}</small></span>

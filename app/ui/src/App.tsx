@@ -234,7 +234,7 @@ export default function App() {
             <Current view={view} cursor={cursor} results={results} moment={moment} isDecision={counted}
               showBest={showBest} setShowBest={setShowBest} onHover={setHover}
               more={() => live.send({ t: "deepen", game: view.id, viewer: view.viewer, i: cursor - 1 })} />
-            <Moves view={view} cursor={cursor} results={results} rated={rated} go={manual} />
+            <Moves view={view} cursor={cursor} results={results} rated={rated} threshold={prefs.swing} go={manual} />
             <nav className="controls">
               <button className="icon" onClick={() => manual(0)} aria-label="Start" title="Start (Home)"><ChevronFirst /></button>
               <button className="icon" onClick={() => jump(-1)} aria-label="Previous decision" title="Previous decision (Up)"><ChevronsUp /></button>
