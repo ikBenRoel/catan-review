@@ -38,16 +38,17 @@ V = {"now": lambda d: d["spread"],
      "setup cap .20": lambda d: min(d["spread"], .20) if d["setup"] else d["spread"],
      "setup x.25": lambda d: d["spread"] * .25 if d["setup"] else d["spread"]}
 
-for here in sys.argv[1:]:
-    games = {lv: [decisions(p) for p in sorted(glob.glob(os.path.join(here, f"{lv}_*.json")))] for lv in LEVELS}
-    shares = [sum(d["spread"] for d in ds if d["setup"]) / max(1e-9, sum(d["spread"] for d in ds)) for g in games.values() for ds, _ in g]
-    sp = [d["spread"] for g in games.values() for ds, _ in g for d in ds if d["setup"]]
-    sp2 = [d["spread"] for g in games.values() for ds, _ in g for d in ds if not d["setup"]]
-    print(here, f"setup share of weight: median {st.median(shares):.0%} max {max(shares):.0%}; setup spread median {st.median(sp):.2f} vs rest {st.median(sp2):.2f}")
-    for name, fn in V.items():
-        xs, ys, row = [], [], []
-        for i, lv in enumerate(LEVELS):
-            vals = [v for ds, _ in games[lv] if (v := acc(ds, fn)) is not None]
-            xs += [i] * len(vals); ys += vals; row.append(f"{lv}={st.mean(vals):5.1f}")
-        lost = [v for lv in ("vf", "ab") for ds, won in games[lv] if not won and (v := acc(ds, fn)) is not None]
-        print(f"  {name:15s} rho={spearman(xs, ys):5.2f} " + " ".join(row) + f" lost={st.mean(lost):5.1f}")
+if __name__ == "__main__":
+    for here in sys.argv[1:]:
+        games = {lv: [decisions(p) for p in sorted(glob.glob(os.path.join(here, f"{lv}_*.json")))] for lv in LEVELS}
+        shares = [sum(d["spread"] for d in ds if d["setup"]) / max(1e-9, sum(d["spread"] for d in ds)) for g in games.values() for ds, _ in g]
+        sp = [d["spread"] for g in games.values() for ds, _ in g for d in ds if d["setup"]]
+        sp2 = [d["spread"] for g in games.values() for ds, _ in g for d in ds if not d["setup"]]
+        print(here, f"setup share of weight: median {st.median(shares):.0%} max {max(shares):.0%}; setup spread median {st.median(sp):.2f} vs rest {st.median(sp2):.2f}")
+        for name, fn in V.items():
+            xs, ys, row = [], [], []
+            for i, lv in enumerate(LEVELS):
+                vals = [v for ds, _ in games[lv] if (v := acc(ds, fn)) is not None]
+                xs += [i] * len(vals); ys += vals; row.append(f"{lv}={st.mean(vals):5.1f}")
+            lost = [v for lv in ("vf", "ab") for ds, won in games[lv] if not won and (v := acc(ds, fn)) is not None]
+            print(f"  {name:15s} rho={spearman(xs, ys):5.2f} " + " ".join(row) + f" lost={st.mean(lost):5.1f}")
