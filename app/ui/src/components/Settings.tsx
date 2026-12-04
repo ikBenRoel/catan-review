@@ -95,32 +95,34 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
           {meta.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       </Field>
-      <Field label="Worlds per decision" hint={draft.method === "adaptive" ? "More only where the best move is unclear" : "The same number everywhere"}>
-        <Choice value={String(draft.method)} onChange={set("method")} options={[["adaptive", "Adaptive"], ["fixed", "Fixed"]]} />
-      </Field>
-      {draft.method === "adaptive" ? (
-        <>
-          <Field label="Start with">{number("start", 16)}</Field>
-          <Field label="Add per round">{number("step", 16)}</Field>
-          <Field label="At most">{number("cap", 64)}</Field>
-          <Field label="Certainty" hint="Standard errors ahead to stop; 2 ≈ 95%">{number("z", 0.5)}</Field>
-        </>
-      ) : (
-        <Field label="Worlds">{number("worlds", 64)}</Field>
-      )}
       <Field label="Options per decision" hint="Your move is always included">{number("candidates")}</Field>
       <Field label="Decisions"><Choice value={String(draft.decisions)} onChange={set("decisions")} options={[["all", "All"], ["main", "Main only"]]} /></Field>
-      <Field label="Worlds per point of the line" hint="More is steadier and slower">{number("curveWorlds", 32)}</Field>
+      <details className="advanced">
+        <summary>Advanced</summary>
+        <Field label="Worlds per decision" hint={draft.method === "adaptive" ? "More only where the best move is unclear" : "The same number everywhere"}>
+          <Choice value={String(draft.method)} onChange={set("method")} options={[["adaptive", "Adaptive"], ["fixed", "Fixed"]]} />
+        </Field>
+        {draft.method === "adaptive" ? (
+          <>
+            <Field label="Start with">{number("start", 16)}</Field>
+            <Field label="Add per round">{number("step", 16)}</Field>
+            <Field label="At most">{number("cap", 64)}</Field>
+            <Field label="Certainty" hint="Standard errors ahead to stop; 2 ≈ 95%">{number("z", 0.5)}</Field>
+          </>
+        ) : (
+          <Field label="Worlds">{number("worlds", 64)}</Field>
+        )}
+        <Field label="Worlds per point of the line" hint="More is steadier and slower">{number("curveWorlds", 32)}</Field>
 
-      <h3>Machine</h3>
-      <Field label="Threads" hint={`This machine has ${meta.cores}`}>{number("threads")}</Field>
-      <Field label="Engine" hint="Rust is far faster; Python is the reference">
-        <Choice value={String(draft.engine)} onChange={set("engine")} options={meta.engines.map((e) => [e, e === "rust" ? "Rust" : "Python"] as [string, string])} />
-      </Field>
-      <Field label="Seed" hint="Which hidden worlds are drawn">{number("seed")}</Field>
-      <Field label="This game's results" hint="Throw them away and simulate again">
-        <button className="btn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
-      </Field>
+        <Field label="Threads" hint={`This machine has ${meta.cores}`}>{number("threads")}</Field>
+        <Field label="Engine" hint="Rust is far faster; Python is the reference">
+          <Choice value={String(draft.engine)} onChange={set("engine")} options={meta.engines.map((e) => [e, e === "rust" ? "Rust" : "Python"] as [string, string])} />
+        </Field>
+        <Field label="Seed" hint="Which hidden worlds are drawn">{number("seed")}</Field>
+        <Field label="This game's results" hint="Throw them away and simulate again">
+          <button className="btn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
+        </Field>
+      </details>
     </Dialog>
   );
 }
