@@ -103,7 +103,7 @@ def _turn_goes_on(world, action):
     return not (action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None)
 
 
-def continue_turn(world, viewer, max_steps=20, on_step=None):
+def continue_turn(world, viewer, max_steps=20, on_step=None, on_stop=None):
     """Plays ``viewer``'s own turn on ``world`` (a sampled copy, changed in
     place) with the value-bot policy, until it would end the turn, roll, buy a
     development card (random draw), steal from someone (random card), or the
@@ -111,7 +111,9 @@ def continue_turn(world, viewer, max_steps=20, on_step=None):
     randomness (robber after a Knight, free roads) are played too.
 
     Returns the executed actions. ``on_step(world, action)``, when given, is
-    called just before each action is executed (to describe it in place)."""
+    called just before each action is executed (to describe it in place).
+    ``on_stop(world, action)`` gets the random action (roll, development card)
+    the turn stopped at; it is not executed."""
     done = []
     for _ in range(max_steps):
         if world.winning_color() is not None:
@@ -127,6 +129,8 @@ def continue_turn(world, viewer, max_steps=20, on_step=None):
         player = _policy[viewer]
         action = _policy_decide(player, world, actions)
         if action.action_type in _PLAN_STOP:
+            if on_stop and action.action_type != ActionType.END_TURN:
+                on_stop(world, action)
             break
         if on_step:
             on_step(world, action)
@@ -137,9 +141,32 @@ def continue_turn(world, viewer, max_steps=20, on_step=None):
     return done
 
 
+_PLAN_PAYOFF = {
+    ActionType.BUILD_ROAD,
+    ActionType.BUILD_SETTLEMENT,
+    ActionType.BUILD_CITY,
+    ActionType.BUY_DEVELOPMENT_CARD,
+    ActionType.PLAY_KNIGHT_CARD,
+    ActionType.PLAY_MONOPOLY,
+    ActionType.PLAY_YEAR_OF_PLENTY,
+    ActionType.PLAY_ROAD_BUILDING,
+}
+
+
+def trim_plan(steps, texts=None):
+    """Cuts trailing bank/port trades that no build, buy or play follows (a
+    trade for nothing is noise). The first step always stays."""
+    n = len(steps)
+    while n > 1 and steps[n - 1].action_type == ActionType.MARITIME_TRADE:
+        n -= 1
+    return (steps[:n], texts[:n]) if texts is not None else steps[:n]
+
+
 def plan_for(game, viewer, action, seed, describe=None):
     """``action`` followed by what the viewer's policy would do with the rest
     of the turn, on a world sampled for ``viewer`` (no hidden information).
+    A random action the turn stops at (roll, development card) is the last
+    step, not executed. Trailing trades that lead to nothing are cut.
     With ``describe(game, action) -> text`` the plan is returned as texts
     worked out on the world each step is played in."""
     world = sample_world(game, viewer, random.Random(seed))
@@ -149,10 +176,19 @@ def plan_for(game, viewer, action, seed, describe=None):
         texts.append(describe(world, action))
     world.execute(action, validate_action=False)
     if _turn_goes_on(world, action):
+
+        stopped = []
         steps += continue_turn(
-            world, viewer, on_step=(lambda w, a: texts.append(describe(w, a))) if describe else None
+            world,
+            viewer,
+            on_step=(lambda w, a: texts.append(describe(w, a))) if describe else None,
+            on_stop=lambda w, a: stopped.append((a, describe(w, a) if describe else None)),
         )
-    return (steps, texts) if describe else steps
+        for a, text in stopped:
+            steps.append(a)
+            if describe:
+                texts.append(text)
+    return trim_plan(steps, texts) if describe else trim_plan(steps)
 
 
 PREFILTER = 30
@@ -415,8 +451,6 @@ def review(
             plan_seed = plan_seed_for(analysis_seed, index)
             moment = {
                 "plan_seed": plan_seed,
-                "plan": plan_for(replay, viewer, best, plan_seed),
-                "played_plan": plan_for(replay, viewer, action, plan_seed),
                 "index": index,
                 "turn": replay.state.num_turns,
                 "played": action,

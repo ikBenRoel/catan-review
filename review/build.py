@@ -270,12 +270,12 @@ def choice_text(game, action):
     return a.value
 
 
-def plan_text(game, m):
+def plan_text(game, m, analysis_seed=0):
     """The best move with the rest of the turn the policy would play after it,
     e.g. "Bank trade: 4 Wool for 1 Ore, then City on ...". None for one step."""
     seed = m.get("plan_seed")
     if seed is None:
-        seed = analyze.plan_seed_for(0, m["index"])
+        seed = analyze.plan_seed_for(analysis_seed, m["index"])
     _, texts = analyze.plan_for(game, VIEWER, m["best"], seed, describe=choice_text)
     return ", then ".join(texts) if len(texts) > 1 else None
 
@@ -479,7 +479,7 @@ def main():
                     "raw": m.get("raw"),
                     "stderr": None if m.get("stderr") is None else round(m["stderr"], 4),
                     "n_candidates_total": m.get("n_candidates_total"),
-                    "bp": plan_text(shadow, m),
+                    "bp": plan_text(shadow, m, args.analysis_seed),
                     "pt": target(shadow, m["played"]),
                     "bt": target(shadow, m["best"]),
                     "alts": [

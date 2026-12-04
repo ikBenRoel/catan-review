@@ -131,3 +131,45 @@ def test_label_agrees_with_accuracy():
             label, acc = analyze.label_for(loss, se), analyze.accuracy(loss, se)
             floor = {"Good": 88, "Inaccuracy": 60, "Mistake": 28, "Blunder": 0}[label]
             assert acc >= floor, (loss, se, label, acc)
+
+
+def test_trim_plan_cuts_trailing_trades():
+    from analyze import trim_plan
+
+    class A:
+        def __init__(self, t):
+            self.action_type = t
+
+    trade, city, buy = A(T.MARITIME_TRADE), A(T.BUILD_CITY), A(T.BUY_DEVELOPMENT_CARD)
+    assert trim_plan([trade, trade]) == [trade]
+    assert trim_plan([city, trade, trade], ["a", "b", "c"]) == ([city], ["a"])
+    assert trim_plan([trade, city, trade], list("abc")) == ([trade, city], ["a", "b"])
+    assert trim_plan([trade, buy], list("ab")) == ([trade, buy], ["a", "b"])
+
+
+def test_plan_ends_with_the_random_stop_action(monkeypatch):
+    """A turn that goes on until the policy wants a development card shows that
+    buy as the last step (it is not executed), after the trade that came first."""
+    import analyze
+
+    real = analyze._policy_decide
+
+    def buys(player, world, actions):
+        for a in actions:
+            if a.action_type == T.BUY_DEVELOPMENT_CARD:
+                return a
+        return real(player, world, actions)
+
+    monkeypatch.setattr(analyze, "_policy_decide", buys)
+    g = trade_position(2)
+    set_hand(g, VIEWER, [0, 0, 5, 1, 4])
+    g.playable_actions = generate_playable_actions(g.state)
+    trade = next(a for a in g.playable_actions if a.action_type == T.MARITIME_TRADE and a.value[4] == "WOOD")
+    steps, texts = plan_for(g, VIEWER, trade, 1, describe=lambda gm, a: a.action_type.name)
+    assert [a.action_type for a in steps] == [T.MARITIME_TRADE, T.BUY_DEVELOPMENT_CARD], steps
+    assert texts == ["MARITIME_TRADE", "BUY_DEVELOPMENT_CARD"]
+    # a plan made only of the first trade and nothing useful after it: just the trade
+    monkeypatch.setattr(analyze, "_policy_decide", lambda p, w, acts: next(
+        (a for a in acts if a.action_type == T.MARITIME_TRADE), real(p, w, acts)))
+    steps, _ = plan_for(g, VIEWER, trade, 1, describe=lambda gm, a: "x")
+    assert steps == [trade]

@@ -31,6 +31,7 @@ from .settings import DATA, write_json
 
 SAVED = os.path.join(DATA, "analysis")
 COARSE = 48  # first pass over the whole line
+PLAN_VERSION = 2  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
 def mix(*parts):
@@ -178,7 +179,12 @@ class Analysis:
                 "goal": m.get("goal", 0),
                 "words": self.match.describe_choices(i, self.viewer, options),
                 "advice": {k: v for k, v in m.get("advice", {}).items() if v["action"] in m["options"]},
-                "plans": {k: v for k, v in m.get("plans", {}).items() if k in m["options"]},
+                # Plans of an older plan logic (no/other version) are dropped, worked out again.
+                "plans": (
+                    {k: v for k, v in m.get("plans", {}).items() if k in m["options"]}
+                    if m.get("plans_v") == PLAN_VERSION
+                    else {}
+                ),
             }
 
     def save(self):
@@ -196,6 +202,7 @@ class Analysis:
                         "goal": m["goal"],
                         "advice": m["advice"],
                         "plans": m.get("plans", {}),
+                        "plans_v": PLAN_VERSION,
                     }
                     for i, m in self.moments.items()
                 },
