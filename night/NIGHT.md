@@ -166,14 +166,15 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 - [ ] E21. Auditor pass on iter-5 changes: E17 (planner vote world sampling, infoset `bought_this_turn`, `is_main`) and E9 (others' summary = same numbers as the page). Check no leak.
 - [x] E22. (iter 6, lead decision: keep setup rated + fully weighted; `night/ladder/tune_setup.py`) Setup (turn 1) = median 15% of stakes weight, spreads .20–.27 vs .09 mid-game. Excluding setup kills the ladder order (ρ .63→.11 / .57→−.03); capping setup stakes at .10/.20 or ×.25: ρ −.05…−.11 and lost-game acc +2…+5. So setup is where most of the signal is; no change. Was: setup huge swings (colonist_200 #0 'Blunder −78').
 - [~] E23. Mid-game accuracy barely separates levels (ladder2 mid-game mean loss vf50 .063 / vf .068 / ab .070, ~40% of moves lose >.05; random is decided after setup: 4 undecided mid moves/game). Suspect: 64-world noise + max-of-8 selection bias swamps the signal. Job ladder3 reviews 15 games (vf50/vf/ab × seeds 931–935) at 64 AND 256 worlds → compare mid-game loss per level and ρ. If 256 separates, raise worlds for mid-game / use adaptive worlds; if not, the playout policy (VF) can't see mid-game quality → think about stronger playouts.
-- [ ] U7. Designer U6 leftovers: Settings still ~18 options (Machine section = developer-only → hide behind 'Advanced'); phone board has much empty sea; graph's dark fill dominates the right column (seen in a 2/59-rated game: big dark empty box); plan's 2nd build not marked.
+- [x] U7. (iter 6 designer: 1e4064f c812a9b 8c4145d) Settings: Machine options behind 'Advanced' (closed); board viewBox cropped to land+ports; graph = thin line over faint ±2se band, 0/50/100 rules, height 76–132px by range; server `describe_plan` returns all build targets → `planMore`, later builds marked fainter (PLAN_VERSION 7).
+- [ ] U8. Designer U7 leftovers: later-build marks not checked on screen and carry no step order; orange cursor line on graph loud next to the thin line; View section 7 rows (merge/drop animation, walk/jump).
 
 ### Wrap-up (last iteration before 07:30)
 - [ ] W1. Morning summary at the top of this file for Roel (Dutch, short): what changed, numbers, what to look at, open questions.
 
 ## Running jobs
 
-- ladder3 (E23): PID 3895756, `night/ladder3/run.sh`, log `night/logs/ladder3.log`, output `night/ladder3/w64|w256/*.json`, started 05:08, est. ~18 min. Games in ~/ladder3_frozen/review/games.
+- ladder3 (E23): PID 3895756, `night/ladder3/run.sh`, log `night/logs/ladder3.log`, output `night/ladder3/w64|w256/*.json`, started 04:56, est. ~18 min. Games in ~/ladder3_frozen/review/games.
 
 (E15 catan_rs.so copy at /tmp/e15. Old pre-E15 catan_rs.so kept at /tmp/old/catan_rs.so for `night/pairing.py --so-dir`.)
 
