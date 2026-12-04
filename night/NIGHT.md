@@ -77,7 +77,8 @@ is not written here, the next iteration doesn't know it happened.
   Run long jobs from a frozen copy (`git archive <hash> review | tar -x -C ~/x` + copy *.so), as run.sh does.
 - Old accuracy in the new UI: 90.3 in a LOST game with 2 blunders + 5 mistakes (colonist_200). New formula fixes the scale.
 - App analysis cache files are versioned (`ENGINE_VERSION` in app/server/analysis.py, now 3): bump it after any change to estimates/bots, else stale analyses are reused.
-- Don't `pkill -f app.server` from a Bash command line that contains that string: it kills the own shell (exit 144). Kill by PID.
+- Don't `pkill -f`/`pgrep -f` with a pattern that also appears in the same Bash command line: it kills/matches the own shell (exit 144). Kill by PID or use `[d]evtest`-style patterns.
+- Python 3.14 here: multiprocessing defaults to forkserver → workers re-import modules; pass settings via env vars, not module globals set in __main__.
 - Ladder pkl games stay untracked in review/games/ladder_*.pkl (the review JSONs embed the game).
 
 ## Findings so far (first look, before the loop started)
@@ -173,7 +174,7 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 - [x] U8. (designer 27268f7 079df35 c8e2e94) View settings 7→5 rows (animation + walk/jump removed; reduced-motion still honoured); graph cursor = 1px hairline + 7px dot; later plan builds numbered 2, 3… (first keeps the star). Phone: current-move panel already in first screen.
 - [x] U9. (designer c635f6e b1e376f; U10 lead 5424752: header no longer 'Blue · Blue ended the turn') U8 leftovers: plan step numbers ~3–4 px on phone (unreadable; scale up or hide there); a later step on the played spot is hidden under the played mark; dark-mode cursor hairline ≈ grid lines.
 
-- [ ] E27. Extend the E26 head-to-head to the next advice classes: (a) "Port/bank trade → Buy dev" (VF that buys dev before trading), (b) robber placement (VF vs VF-with-review-robber is too slow; instead: VF that always robs the leader's best hex), (c) 'Bank trade then build' plans (VF + 1-step trade look-ahead). ~1.2 s/game single core, 1200 games on 6 workers ≈ 4 min each. Record score ± se; a class whose bot loses = suspicious advice → investigate.
+- [~] E27. (a done iter 8: VF that buys a dev card instead of a bank/port trade vs VF: **.628 ± .014**, 1200 games, `DEVTEST_MODE=trade` → 'Port trade → Buy dev' advice is real; explains part of AB's low mid-game score) Extend the E26 head-to-head to the next advice classes: (a) "Port/bank trade → Buy dev" (VF that buys dev before trading), (b) robber placement (VF vs VF-with-review-robber is too slow; instead: VF that always robs the leader's best hex), (c) 'Bank trade then build' plans (VF + 1-step trade look-ahead). ~1.2 s/game single core, 1200 games on 6 workers ≈ 4 min each. Record score ± se; a class whose bot loses = suspicious advice → investigate.
 - [ ] E28. AB mid-game paradox: AB wins .6 vs VF yet rates worst mid-game. Split AB's win edge: play AB in setup only (VF afterwards) and VF in setup + AB afterwards, 600 games each (AB is slow: time 2 games first, shrink to fit 25 min). If AB's edge is all setup, the mid-game ratings are consistent.
 - [ ] U11. Phone: on an opponent's move the current-move panel is a large empty block (title only) that pushes the accuracy tiles down; make it compact there.
 
@@ -200,4 +201,4 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 - 04:53–05:10 — iter 6: E22 decided (keep setup weighted, cfdb56d); designer U7 (1e4064f c812a9b 8c4145d); auditor E21 no leak + fixes (1e1bbad); E23 ladder3 64 vs 256 worlds → mid-game accuracy = agreement with VF playouts, AB scores worst → E24 playout policy. Tests 51/16 pass.
 
 - 05:07–05:30 — iter 7: E25 done (b495069); designer U8 (27268f7 079df35 c8e2e94); engineer E24 part 1 noisy playouts (10b6861); E24 ladder run started (results next iteration). Tests 52/16 pass.
-- 05:16–05:35 — iter 8: E24 negative (keep eps 0); E26 dev-card advice validated head-to-head .540±.014 (f8026d3); designer U9 (c635f6e b1e376f); U10 header dedupe (5424752); tune_setup importable (d69ca73). App tests 16 pass (no engine change → review tests not re-run).
+- 05:16–05:35 — iter 8: E24 negative (keep eps 0); E26 dev-card advice validated head-to-head .540±.014 (f8026d3); designer U9 (c635f6e b1e376f); U10 header dedupe (5424752); tune_setup importable (d69ca73). E27a trade→dev .628±.014. App tests 16 pass (no engine change → review tests not re-run).

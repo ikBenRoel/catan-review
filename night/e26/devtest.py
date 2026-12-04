@@ -1,6 +1,7 @@
 """E26: is 'buy a development card instead of ending the turn' real or a playout artefact?
 Head-to-head, Colonist rules: plain value bot vs the same bot that buys a dev card whenever
-it would otherwise end its turn. Seats alternate. usage: devtest.py N_GAMES [WORKERS]"""
+it would otherwise end its turn (mode end) or make a bank/port trade (mode trade, E27a).
+Seats alternate. usage: devtest.py N_GAMES [WORKERS], env DEVTEST_MODE=end|trade"""
 import os, sys, multiprocessing as mp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "review"))
 import generate
@@ -10,10 +11,14 @@ from catanatron.models.enums import ActionType
 from catanatron.players.value import ValueFunctionPlayer
 
 
+MODE = os.environ.get("DEVTEST_MODE", "end")  # env: forkserver workers re-import this module
+SWAP = {"end": {ActionType.END_TURN}, "trade": {ActionType.MARITIME_TRADE}}[MODE]
+
+
 class DevVF(ValueFunctionPlayer):
     def decide(self, game, playable_actions):
         a = super().decide(game, playable_actions)
-        if a.action_type == ActionType.END_TURN:
+        if a.action_type in SWAP:
             for b in playable_actions:
                 if b.action_type == ActionType.BUY_DEVELOPMENT_CARD:
                     return b
@@ -39,4 +44,4 @@ if __name__ == "__main__":
     with mp.Pool(k) as p:
         r = p.map(one, range(5000, 5000 + n))
     m = sum(r) / n; se = (m * (1 - m) / n) ** .5
-    print(f"DevVF score vs VF: {m:.3f} ± {se:.3f} over {n} games")
+    print(f"[{MODE}] DevVF score vs VF: {m:.3f} ± {se:.3f} over {n} games")
