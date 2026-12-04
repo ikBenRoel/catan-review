@@ -6,7 +6,7 @@
   --sea: #1d2b33; --token: #efeae0; --token-ink: #24221f; --hot: #c23b2a;
   --port: #d9d3c6; --dock: #2a3c45; --robber: #121212;
   --die: #efeae0; --die-pip: #23252a; --sel: #3a3d42;
-  --ev-me: #ecebe7; --ev-them: #3b3d41; --ev-grid: rgba(128, 128, 128, .28); --ev-band: rgba(150, 150, 150, .16);
+  --ev-me: #ecebe7; --ev-them: #3b3d41; --ev-grid: rgba(128, 128, 128, .28); --ev-band: rgba(150, 150, 150, .16); --ev-cursor: rgba(235, 233, 228, .75);
   --up: #6fbf5a; --down: #e0604f;
   --Best: #4e9f3d; --Good: #7f9c6e; --Inaccuracy: #dba72c; --Mistake: #e07a2a; --Blunder: #d23f33; --Decided: #6b6e73;
   --last: rgba(255, 255, 255, .28); --hover: rgba(255, 255, 255, .45);
@@ -18,7 +18,7 @@
   --bg: #e9e7e2; --panel: #f6f5f2; --raise: #e4e2dc; --line: #d6d3cc; --line-2: #c4c0b8;
   --text: #1c1b19; --muted: #6c6a65; --dim: #9b9891;
   --sea: #b8c8ce; --dock: #a3b6bd; --up: #2f7d22; --down: #c0392b; --port: #f3efe6;
-  --die: #2b2a27; --die-pip: #f6f5f2; --sel: #dedad2; --ev-me: #fbfaf8; --ev-them: #403f3c; --ev-grid: rgba(128, 128, 128, .35);
+  --die: #2b2a27; --die-pip: #f6f5f2; --sel: #dedad2; --ev-me: #fbfaf8; --ev-them: #403f3c; --ev-grid: rgba(128, 128, 128, .35); --ev-cursor: rgba(108, 106, 101, .7);
   --Good: #6c8c5a; --Inaccuracy: #c8941a; --Mistake: #d86c1c;
   --last: rgba(0, 0, 0, .22); --hover: rgba(0, 0, 0, .35);
   color-scheme: light;
@@ -28,7 +28,7 @@
     --bg: #e9e7e2; --panel: #f6f5f2; --raise: #e4e2dc; --line: #d6d3cc; --line-2: #c4c0b8;
     --text: #1c1b19; --muted: #6c6a65; --dim: #9b9891;
     --sea: #b8c8ce; --dock: #a3b6bd; --up: #2f7d22; --down: #c0392b; --port: #f3efe6;
-    --die: #2b2a27; --die-pip: #f6f5f2; --sel: #dedad2; --ev-me: #fbfaf8; --ev-them: #403f3c; --ev-grid: rgba(128, 128, 128, .35);
+    --die: #2b2a27; --die-pip: #f6f5f2; --sel: #dedad2; --ev-me: #fbfaf8; --ev-them: #403f3c; --ev-grid: rgba(128, 128, 128, .35); --ev-cursor: rgba(108, 106, 101, .7);
     --Good: #6c8c5a; --Inaccuracy: #c8941a; --Mistake: #d86c1c;
     --last: rgba(0, 0, 0, .22); --hover: rgba(0, 0, 0, .35);
     color-scheme: light;
@@ -151,7 +151,7 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 2; }
 .g-base { stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .g-grid { stroke: var(--ev-grid); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .g-mid { stroke: var(--ev-grid); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.g-cursor { stroke: var(--muted); stroke-width: 1; opacity: .7; vector-effect: non-scaling-stroke; }
+.g-cursor { stroke: var(--ev-cursor); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .g-now { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--text); }
 .g-marks { position: absolute; inset: 0; pointer-events: none; }
 .g-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: auto; }
