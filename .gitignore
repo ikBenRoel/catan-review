@@ -24,3 +24,8 @@ third_party/catanatron_1v1/catan_rs/target/
 review/tune_pool.pkl
 archive/*/review-imports/
 app/ui/_old-ui/
+
+# Night run
+night/logs/
+night/.lock
+night/STOP
