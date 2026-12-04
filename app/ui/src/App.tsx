@@ -1,18 +1,13 @@
-import { ChevronsUpDown, Download, FileJson, Pause, Play, Settings as Gear } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { ChevronDown, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, Download, Pause, Play, Settings as Gear } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, useLive } from "./api";
 import { Board } from "./components/Board";
-import { House } from "./components/Icons";
 import { Library } from "./components/Library";
-import { Lists } from "./components/Lists";
-import { Players } from "./components/Players";
-import { Story } from "./components/Story";
+import { Current, EvalBar, Graph, Moves, Strip, Summary, useRated } from "./components/Review";
 import { Settings } from "./components/Settings";
-import { Chance, DecisionCard } from "./components/StepPanel";
-import { Timeline } from "./components/Timeline";
-import { PLAYER, download, duration, name } from "./format";
+import { download, duration } from "./format";
 import { stored, useMotion, usePrefs } from "./prefs";
-import { useCues, useLate, usePlayer, useStep } from "./replay";
+import { useCues, usePlayer, useStep } from "./replay";
 import { setVolume, unlock } from "./sound";
 import type { Color, GameSummary, Meta, Status, Target, View } from "./types";
 
@@ -22,54 +17,53 @@ interface Place {
   cursor: number | null; // null: open on the first decision
 }
 
+/** One line on what the simulations are doing; a hairline shows how far. */
 function EngineStatus({ view, status, online, complete, send }: { view: View; status: Status | null; online: boolean; complete: boolean; send(m: object): void }) {
-  if (!online) return <div className="engine"><span className="muted">Connecting to the server</span></div>;
+  if (!online) return <div className="engine muted">Offline</div>;
   const here = status?.queue.find((q) => q.game === view.id && q.viewer === view.viewer);
-  const first = status?.queue[0];
-  const others = status?.queue.length ?? 0;
   const analyse = () => send({ t: "analyse", game: view.id, viewer: view.viewer, first: true });
   if (!here)
     return (
       <div className="engine">
-        <span className="muted">
-          {complete ? "Analysed" : status?.working ? "Simulating" : "Idle"}
-          {others ? ` · ${others} queued` : ""}
-        </span>
-        {!complete && <button className="btn small" onClick={analyse}>Analyse game</button>}
+        <span className="muted">{complete ? "Analysed" : "Not analysed"}</span>
+        {!complete && <button className="btn" onClick={analyse}>Analyse</button>}
       </div>
     );
-  const running = first === here;
+  const running = status!.queue[0] === here;
   return (
     <div className="engine">
-      <div className="progress">
-        <span className="num">
-          {status!.paused ? "Paused" : running ? "Analysing" : "Waiting"} {Math.floor(here.fraction * 100)}%
-          <span className="muted">
-            {here.decisions[0]}/{here.decisions[1]} decisions
-            {!status!.paused && status!.rate ? ` · ${status!.rate.toLocaleString("en")} games/s` : ""}
-            {!status!.paused && running && here.secondsLeft ? ` · ${duration(here.secondsLeft)} left` : ""}
-          </span>
+      <span className="num">
+        {status!.paused ? "Paused" : running ? "Analysing" : "Queued"} {Math.floor(here.fraction * 100)}%
+        <span className="muted">
+          {" "}{here.decisions[0]}/{here.decisions[1]}
+          {!status!.paused && running && here.secondsLeft ? ` · ${duration(here.secondsLeft)}` : ""}
         </span>
-        <i><b style={{ transform: `scaleX(${here.fraction})` }} /></i>
-      </div>
-      <button className="icon" onClick={() => send({ t: "pause", paused: !status!.paused })} aria-label={status!.paused ? "Resume" : "Pause"} title={status!.paused ? "Resume analysis" : "Pause analysis"}>
+      </span>
+      <button className="icon" onClick={() => send({ t: "pause", paused: !status!.paused })} aria-label={status!.paused ? "Resume analysis" : "Pause analysis"} title={status!.paused ? "Resume analysis" : "Pause analysis"}>
         {status!.paused ? <Play /> : <Pause />}
       </button>
-      {!running && <button className="btn small" onClick={analyse}>Analyse this first</button>}
+      {!running && <button className="btn" onClick={analyse}>First</button>}
+      <i className="hair" style={{ transform: `scaleX(${here.fraction})` }} />
     </div>
   );
 }
+
+// #120 opens at action 120.
+const HASH = /^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : null;
 
 export default function App() {
   const [prefs, setPrefs] = usePrefs();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [games, setGames] = useState<GameSummary[]>([]);
-  const [place, setPlace] = useState<Place>(() => stored<Place>("catan.place", { game: null, viewer: null, cursor: null }));
+  const [place, setPlace] = useState<Place>(() => {
+    const p = stored<Place>("catan.place", { game: null, viewer: null, cursor: null });
+    return HASH !== null ? { ...p, cursor: HASH } : p;
+  });
   const [view, setView] = useState<View | null>(null);
   const [panel, setPanel] = useState<"library" | "settings" | null>(null);
   const [hover, setHover] = useState<Target>(null);
+  const [showBest, setShowBest] = useState(true);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
-  const exporter = useRef<HTMLDetailsElement>(null);
 
   const ready = view !== null && view.id === place.game && (!place.viewer || view.viewer === place.viewer);
   const N = view?.log.length ?? 0;
@@ -90,7 +84,7 @@ export default function App() {
   const loadGames = useCallback(async () => {
     const list = await api<GameSummary[]>("games");
     setGames(list);
-    setPlace((p) => (list.some((g) => g.id === p.game) ? p : { game: list[0]?.id ?? null, viewer: null, cursor: null }));
+    setPlace((p) => (list.some((g) => g.id === p.game) ? p : { game: list[0]?.id ?? null, viewer: null, cursor: HASH }));
     return list;
   }, []);
 
@@ -129,7 +123,6 @@ export default function App() {
   const player = usePlayer({ view: ready ? view : null, cursor, prefs: moving, results: latest, mainOnly, go });
   const step = useStep(ready ? view : null, cursor, moving);
   useCues(ready ? view : null, step);
-  const seen = useLate(cursor, step.rolling ? step.impact + step.flight : 0, step.n);
 
   const manual = useCallback((i: number) => { player.stop(); go(i); }, [player.stop, go]);
 
@@ -179,7 +172,6 @@ export default function App() {
 
   const exportAnalysis = () => {
     if (!view) return;
-    exporter.current!.open = false;
     download(`${view.id}-${view.viewer.toLowerCase()}.analysis.json`, {
       format: "catan-review/analysis",
       game: { name: view.name, seed: view.seed, mode: view.mode },
@@ -198,57 +190,65 @@ export default function App() {
 
   const counted = ready && view.decisions.some((d) => d.i === cursor - 1 && (!mainOnly || d.main));
   const moment = counted ? results.moments[cursor - 1] : undefined;
-  const glide = moving.motion === "off" ? 0 : moving.motion === "slow" ? 1000 : 420;
+
+  const rated = useRated(view ?? EMPTY, results, mainOnly);
+  const setViewer = (c: string) => { player.stop(); setPlace((p) => ({ ...p, viewer: c as Color })); };
+  const seats = view ? view.colors.map((_, k) => k) : [];
+  const me = view ? view.colors.indexOf(view.viewer) : 0;
+  const here = ready ? results.positions[cursor] : undefined;
+  const entry = ready ? view.log[cursor - 1] : undefined;
 
   return (
     <div className="app">
-      <header className="bar">
-        <div className="brand">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" /></svg>
-          <span>Catan <b>Review</b></span>
-        </div>
-        <button className="btn picker" onClick={() => setPanel("library")}>
-          <span>{view?.name ?? "Choose a game"}</span>
-          <ChevronsUpDown />
+      <header className="top">
+        <span className="brand">Catan Review</span>
+        <button className="gamepick" onClick={() => setPanel("library")} title="Games">
+          {view?.name ?? "Choose a game"}<ChevronDown />
         </button>
-        {view && (
-          <div className="seg" role="radiogroup" aria-label="Seat to review">
-            {view.colors.map((c) => (
-              <button key={c} role="radio" aria-checked={c === view.viewer} onClick={() => { player.stop(); setPlace((p) => ({ ...p, viewer: c })); }} title={`Review from ${name(c)}'s seat`}>
-                <House fill={PLAYER[c]} size={16} />
-                {name(c)}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="spacer" />
+        {ready && <span className="muted num meta">{view.turns} turns · {view.log.length} actions</span>}
+        <span className="spacer" />
         {ready && <EngineStatus view={view} status={live.status} online={live.online} complete={complete} send={live.send} />}
-        <details className="menu" ref={exporter}>
-          <summary className="icon" title="Export" aria-label="Export"><Download /></summary>
-          <div>
-            <a href={view ? `/api/games/${view.id}/file` : undefined} download onClick={() => (exporter.current!.open = false)}><FileJson /><span>Game file<small>The game itself, to add elsewhere</small></span></a>
-            <button onClick={exportAnalysis}><FileJson /><span>Analysis<small>Win chances and ratings so far</small></span></button>
-          </div>
-        </details>
+        {view && (
+          <a className="icon" href={`/api/games/${view.id}/file`} download title="Download the game file" aria-label="Download the game file"><Download /></a>
+        )}
+        {ready && <button className="btn" onClick={exportAnalysis} title="Download win chances and ratings so far">Export</button>}
         <button className="icon" onClick={() => setPanel("settings")} title="Settings" aria-label="Settings"><Gear /></button>
       </header>
 
       {ready ? (
-        <main style={{ "--impact": `${step.impact}ms`, "--wait": `${player.wait}ms` } as CSSProperties}>
-          <div className="table">
-            <Board view={view} cursor={cursor} step={step} moment={moment} hover={hover} marks={prefs.marks} />
-            <Story view={view} cursor={cursor} results={results} threshold={prefs.swing} step={step} />
+        <main className="desk">
+          <div className="stage">
+            <div className="opps">
+              {seats.filter((s) => s !== me).map((s) => <Strip key={s} view={view} cursor={cursor} seat={s} rolling={step.rolling ? step.impact : 0} />)}
+            </div>
+            <div className="table">
+              <EvalBar p={here?.p} viewer={view.viewer} />
+              <EvalBar p={here?.p} viewer={view.viewer} flat />
+              <Board view={view} cursor={cursor} moment={moment} showBest={showBest} hover={hover} />
+            </div>
+            <Strip view={view} cursor={cursor} seat={me} rolling={step.rolling ? step.impact : 0} />
           </div>
-          <aside>
-            <Chance view={view} cursor={cursor} results={results} glide={glide} step={step} />
-            <Players view={view} cursor={seen} />
-            <DecisionCard view={view} cursor={cursor} moment={moment} mainOnly={mainOnly} onHover={setHover} go={manual} more={(i) => live.send({ t: "deepen", game: view.id, viewer: view.viewer, i })} />
-            <Lists view={view} cursor={cursor} results={results} mainOnly={mainOnly} go={manual} />
+          <aside className="side">
+            <Summary view={view} rated={rated} setViewer={setViewer} />
+            <Graph view={view} cursor={cursor} results={results} rated={rated} go={manual} />
+            <Current view={view} cursor={cursor} results={results} moment={moment} isDecision={counted}
+              showBest={showBest} setShowBest={setShowBest} onHover={setHover}
+              more={() => live.send({ t: "deepen", game: view.id, viewer: view.viewer, i: cursor - 1 })} />
+            <Moves view={view} cursor={cursor} results={results} rated={rated} go={manual} />
+            <nav className="controls">
+              <button className="icon" onClick={() => manual(0)} aria-label="Start" title="Start (Home)"><ChevronFirst /></button>
+              <button className="icon" onClick={() => jump(-1)} aria-label="Previous decision" title="Previous decision (Up)"><ChevronsUp /></button>
+              <button className="icon" onClick={() => manual(cursor - 1)} aria-label="Back" title="Back (Left)"><ChevronLeft /></button>
+              <button className="icon play" onClick={toggle} aria-label={player.playing ? "Pause" : "Play"} title="Play (Space)">{player.playing ? <Pause /> : <Play />}</button>
+              <button className="icon" onClick={() => manual(cursor + 1)} aria-label="Forward" title="Forward (Right)"><ChevronRight /></button>
+              <button className="icon" onClick={() => jump(1)} aria-label="Next decision" title="Next decision (Down)"><ChevronsDown /></button>
+              <button className="icon" onClick={() => manual(N)} aria-label="End" title="End (End)"><ChevronLast /></button>
+              <span className="pos num muted">{entry ? `T${entry.turn}` : "T0"} · {cursor}/{N}</span>
+            </nav>
           </aside>
-          <Timeline view={view} cursor={cursor} results={results} prefs={prefs} setPrefs={setPrefs} mainOnly={mainOnly} playing={player.playing} go={manual} jump={jump} toggle={toggle} />
         </main>
       ) : (
-        <main className="waiting"><p className="muted">{games.length || !meta ? "Replaying the game" : "No games yet. Add one to start."}</p></main>
+        <main className="empty"><p className="muted">{games.length || !meta ? "Loading the game" : "No games yet. Add one under the game menu."}</p></main>
       )}
 
       {panel === "library" && (
@@ -263,9 +263,11 @@ export default function App() {
       {notice && (
         <div className={notice.bad ? "toast bad" : "toast"} role="status">
           {notice.text}
-          {notice.bad && <button className="btn subtle" onClick={() => setNotice(null)}>Close</button>}
+          {notice.bad && <button className="btn" onClick={() => setNotice(null)}>Close</button>}
         </div>
       )}
     </div>
   );
 }
+
+const EMPTY: View = { id: "", name: "", mode: "", seed: 0, vpsToWin: 0, colors: [], winner: null, turns: 0, actions: 0, finalVP: {}, viewer: "RED", board: { nodes: {}, tiles: [], ports: [] }, frames: [], log: [], decisions: [] };
