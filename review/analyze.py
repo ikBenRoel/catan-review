@@ -210,6 +210,22 @@ _PLAY_TYPES = (
 BUY_DRAWS = 4  # reseeded dev-card draws a buy is averaged over
 
 
+STEAL_DRAWS = 4  # seeded stolen cards a steal is averaged over
+
+
+def _own_copy(world, seed):
+    """A copy of ``world`` with its own random stream. ``Game.copy`` shares
+    ``state.random``, so without this every candidate would draw the next
+    card from one stream (each steal stealing something else)."""
+    w = world.copy()
+    w.state.random = random.Random(seed)
+    return w
+
+
+def _is_steal(a):
+    return a.action_type == ActionType.MOVE_ROBBER and a.value[1] is not None
+
+
 def _end_state(world, viewer):
     """What a continuation leaves the viewer with: buildings and hand."""
     state = world.state
@@ -225,13 +241,22 @@ def _score_candidate(world, viewer, a):
     if a.action_type == ActionType.BUY_DEVELOPMENT_CARD:
         total = 0.0
         for k in range(BUY_DRAWS):
-            w = world.copy()
+            w = _own_copy(world, f"draw-{k}")
             random.Random(f"draw-{k}").shuffle(w.state.development_listdeck)
             w.execute(a, validate_action=False)
             continue_turn(w, viewer)
             total += _value_fn(w, viewer)
         return total / BUY_DRAWS, None, 1, []
-    w = world.copy()
+    if _is_steal(a):
+        # The stolen card is random: mean over STEAL_DRAWS seeded draws, the
+        # same draws for every steal candidate.
+        total = 0.0
+        for k in range(STEAL_DRAWS):
+            w = _own_copy(world, f"steal-{k}")
+            w.execute(a, validate_action=False)
+            total += _value_fn(w, viewer)
+        return total / STEAL_DRAWS, None, 1, []
+    w = _own_copy(world, "move")
     w.execute(a, validate_action=False)
     done = []
     if _turn_goes_on(w, a):
@@ -259,9 +284,13 @@ def pick_candidates(game, viewer, played, rng, max_candidates=None):
     world = sample_world(game, viewer, random.Random(rng.getrandbits(64)))
     one_ply = []
     for a in actions:
-        w = world.copy()
-        w.execute(a, validate_action=False)
-        one_ply.append((_value_fn(w, viewer), a))
+        draws = STEAL_DRAWS if _is_steal(a) else 1
+        total = 0.0
+        for k in range(draws):
+            w = _own_copy(world, f"steal-{k}")
+            w.execute(a, validate_action=False)
+            total += _value_fn(w, viewer)
+        one_ply.append((total / draws, a))
     one_ply.sort(key=lambda x: x[0], reverse=True)
     pool = [a for _, a in one_ply[:PREFILTER]]
     always = (ActionType.MARITIME_TRADE, ActionType.END_TURN, ActionType.BUY_DEVELOPMENT_CARD) + _BUILD_TYPES + _PLAY_TYPES

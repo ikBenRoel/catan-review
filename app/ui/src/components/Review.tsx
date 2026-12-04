@@ -188,7 +188,11 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
           <button className={showBest ? "tog on" : "tog"} onClick={() => setShowBest(!showBest)} aria-pressed={showBest}>Best on board</button>
         )}
       </div>
-      {!clear && moment.label !== "Decided" && <p className="c-note muted">No clearly better move</p>}
+      {!clear && moment.label !== "Decided" && (
+        <p className="c-note muted">
+          {moment.label === "Good" || moment.label === "Best" ? "No clearly better move" : "Behind the top option, but within the noise"}
+        </p>
+      )}
       <table className="opts">
         <tbody>
           {rows.map((o, k) => (
