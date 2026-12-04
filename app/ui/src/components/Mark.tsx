@@ -12,7 +12,7 @@ export function Mark({ label, x = 0, y = 0, r = 8 }: { label: Label; x?: number;
       <circle r="8" fill={`var(--${label})`} />
       {label === "Best" && <path d={STAR} fill="#fff" />}
       {label === "Good" && <path d={CHECK} fill="none" stroke="#fff" strokeWidth="2.2" />}
-      {TEXT[label] && <text y="3.6" textAnchor="middle">{TEXT[label]}</text>}
+      {TEXT[label] && <text y="3.9" textAnchor="middle" className={TEXT[label]!.length > 1 ? "two" : undefined}>{TEXT[label]}</text>}
     </g>
   );
 }

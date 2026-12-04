@@ -51,3 +51,6 @@ export function download(filename: string, data: unknown) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** A step of a plan, short: "Bank trade: 4 Wool for 1 Ore" reads "4 Wool → Ore". */
+export const step = (text: string) => text.replace(/^Bank trade: (\d+) (\w+) for 1 (\w+)$/, "$1 $2 → $3");

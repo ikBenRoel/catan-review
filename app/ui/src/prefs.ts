@@ -13,6 +13,8 @@ export interface Prefs {
   autoAnalyse: boolean;
   band: boolean;
   marks: boolean;
+  /** Which rows the move list shows. */
+  moves: "all" | "mine" | "errors";
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -28,6 +30,7 @@ export const DEFAULT_PREFS: Prefs = {
   autoAnalyse: true,
   band: true,
   marks: true,
+  moves: "all",
 };
 
 export function stored<T>(key: string, fallback: T): T {

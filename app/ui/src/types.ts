@@ -116,6 +116,8 @@ export interface Option {
   played: boolean;
   best: boolean;
   suggested: boolean;
+  /** Best option only: this move and the rest of the turn after it, one text per step. */
+  plan?: string[];
 }
 
 /** The move the chosen bot would make; win is from the simulations. */

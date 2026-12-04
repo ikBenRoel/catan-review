@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type PointerEvent } from "react";
 import type { Results } from "../api";
-import { LABELS, PLAYER, RES, RESOURCES, name, pct, points, real, swing } from "../format";
+import { LABELS, PLAYER, RES, RESOURCES, name, pct, points, real, step, swing } from "../format";
 import type { Label, Moment, Target, View } from "../types";
 import { Die } from "./Die";
 import { Mark, MarkIcon } from "./Mark";
@@ -22,9 +22,9 @@ export function useRated(view: View, results: Results, mainOnly: boolean) {
       .map((d) => ({ d, m: results.moments[d.i] as Moment | undefined }));
     // Weighted by stakes, as analyze.game_accuracy: decisions where every
     // option is about as good count little (MIN_STAKES = 0.02).
-    const scored = list.filter((x) => x.m && x.m.accuracy !== null && (x.m.stakes ?? 1) >= 0.02);
-    const weight = scored.reduce((s, x) => s + (x.m!.stakes ?? 1), 0);
-    const accuracy = weight > 0 ? scored.reduce((s, x) => s + x.m!.accuracy! * (x.m!.stakes ?? 1), 0) / weight : null;
+    const scored = list.filter((x) => x.m && x.m.accuracy !== null && x.m.stakes != null && x.m.stakes >= 0.02);
+    const weight = scored.reduce((s, x) => s + x.m!.stakes!, 0);
+    const accuracy = weight > 0 ? scored.reduce((s, x) => s + x.m!.accuracy! * x.m!.stakes!, 0) / weight : null;
     const counts = Object.fromEntries(LABELS.map((l) => [l, list.filter((x) => x.m?.label === l).length])) as Record<Label, number>;
     const done = list.filter((x) => x.m).length;
     return { list, accuracy, counts, done, total: list.length };
@@ -44,28 +44,36 @@ export function EvalBar({ p, viewer, flat }: { p: number | undefined; viewer: st
 }
 
 /** The viewer's win chance over the whole game, with the rated mistakes on it. */
-export function Graph({ view, cursor, results, rated, go }: { view: View; cursor: number; results: Results; rated: Rated; go(i: number): void }) {
+export function Graph({ view, cursor, results, rated, band, go }: { view: View; cursor: number; results: Results; rated: Rated; band: boolean; go(i: number): void }) {
   const N = view.log.length;
   const W = 400;
-  const H = 72;
+  const H = 100;
   const xs = (i: number) => (i / Math.max(1, N)) * W;
-  const ys = (p: number) => H - p * H;
-  const path = useMemo(() => {
-    const pts: string[] = [];
+  const ys = (p: number) => H - Math.max(0, Math.min(1, p)) * H;
+  const { line, area, spread } = useMemo(() => {
+    const pts: [number, number, number][] = [];
     for (let i = 0; i <= N; i++) {
       const q = results.positions[i];
-      if (q) pts.push(`${xs(i).toFixed(1)},${ys(q.p).toFixed(1)}`);
+      if (q) pts.push([xs(i), q.p, q.se]);
     }
-    return pts;
+    if (!pts.length) return { line: "", area: "", spread: "" };
+    const xy = (x: number, p: number) => `${x.toFixed(1)},${ys(p).toFixed(1)}`;
+    const line = pts.map(([x, p]) => xy(x, p)).join(" L");
+    const up = pts.map(([x, p, se]) => xy(x, p + 2 * se)).join(" L");
+    const down = [...pts].reverse().map(([x, p, se]) => xy(x, p - 2 * se)).join(" L");
+    return {
+      line,
+      area: `M${pts[0][0].toFixed(1)},${H} L${line} L${pts[pts.length - 1][0].toFixed(1)},${H} Z`,
+      spread: `M${up} L${down} Z`,
+    };
   }, [results.positions, N]);
-  const area = path.length ? `M${path[0].split(",")[0]},${H} L${path.join(" L")} L${path[path.length - 1].split(",")[0]},${H} Z` : "";
   const svg = useRef<SVGSVGElement>(null);
   const scrub = (e: PointerEvent<SVGSVGElement>) => {
     if (e.type === "pointermove" && !e.buttons) return;
     const r = svg.current!.getBoundingClientRect();
     go(Math.round(((e.clientX - r.left) / r.width) * N));
   };
-  // Turn boundaries every ten turns, for orientation only.
+  // Every tenth turn, for orientation only.
   const ticks = useMemo(() => {
     const out: { i: number; t: number }[] = [];
     view.log.forEach((e, i) => {
@@ -75,20 +83,27 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
   }, [view]);
   return (
     <div className="graph">
-      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onPointerDown={scrub} onPointerMove={scrub}>
-        <rect width={W} height={H} className="g-bg" />
-        {area && <path d={area} className="g-area" />}
-        <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
-        {ticks.map((t) => <line key={t.i} x1={xs(t.i)} x2={xs(t.i)} y1={H - 4} y2={H} className="g-tick" />)}
-        <line x1={xs(cursor)} x2={xs(cursor)} y1="0" y2={H} className="g-cursor" />
-      </svg>
-      <div className="g-marks">
-        {rated.list.map(({ d, m }) =>
-          m && (m.label === "Mistake" || m.label === "Blunder" || m.label === "Inaccuracy") ? (
-            <button key={d.i} style={{ left: `${(xs(d.i + 1) / W) * 100}%`, top: `${(1 - (results.positions[d.i + 1]?.p ?? 0.5)) * 100}%` }}
-              onClick={() => go(d.i + 1)} aria-label={`${m.label}, turn ${d.turn}`} className={`g-dot l-${m.label}`} />
-          ) : null,
-        )}
+      <div className="g-plot">
+        <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onPointerDown={scrub} onPointerMove={scrub}>
+          <rect width={W} height={H} className="g-bg" />
+          {area && <path d={area} className="g-area" />}
+          {band && spread && <path d={spread} className="g-band" />}
+          {[0.25, 0.75].map((p) => <line key={p} x1="0" x2={W} y1={ys(p)} y2={ys(p)} className="g-grid" />)}
+          <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
+          {ticks.map((t) => <line key={t.i} x1={xs(t.i)} x2={xs(t.i)} y1="0" y2={H} className="g-grid" />)}
+          <line x1={xs(cursor)} x2={xs(cursor)} y1="0" y2={H} className="g-cursor" />
+        </svg>
+        <div className="g-marks">
+          {rated.list.map(({ d, m }) =>
+            m && (m.label === "Mistake" || m.label === "Blunder" || m.label === "Inaccuracy") ? (
+              <button key={d.i} style={{ left: `${(xs(d.i + 1) / W) * 100}%`, top: `${(1 - (results.positions[d.i + 1]?.p ?? 0.5)) * 100}%` }}
+                onClick={() => go(d.i + 1)} aria-label={`${m.label}, turn ${d.turn}`} title={`${m.label}, turn ${d.turn}`} className={`g-dot l-${m.label}`} />
+            ) : null,
+          )}
+        </div>
+      </div>
+      <div className="g-axis num">
+        {ticks.map((t) => <span key={t.i} style={{ left: `${(xs(t.i) / W) * 100}%` }}>{t.t}</span>)}
       </div>
     </div>
   );
@@ -102,10 +117,10 @@ export function Summary({ view, rated, setViewer }: { view: View; rated: Rated; 
         {view.colors.map((c) => {
           const me = c === view.viewer;
           return (
-            <button key={c} className={me ? "seat on" : "seat"} onClick={() => setViewer(c)} title={me ? undefined : `Review from ${name(c)}'s seat`}>
+            <button key={c} className={me ? "seat on" : "seat"} onClick={() => setViewer(c)} title={me ? "Accuracy, weighted by how much each decision mattered" : `Analyse from ${name(c)}'s seat`}>
               <i className="sq" style={{ background: PLAYER[c] }} />
               <span>{name(c)}{c === view.winner ? <small> won</small> : null}</span>
-              <b className="num">{me ? (rated.accuracy === null ? "–" : rated.accuracy.toFixed(1)) : "–"}</b>
+              {me ? <b className="num">{rated.accuracy === null ? "–" : rated.accuracy.toFixed(1)}</b> : <em>Analysed one seat at a time</em>}
             </button>
           );
         })}
@@ -113,7 +128,7 @@ export function Summary({ view, rated, setViewer }: { view: View; rated: Rated; 
       <div className="counts">
         {LABELS.map((l) => (
           <span key={l} title={l}>
-            <MarkIcon label={l} size={15} />
+            <MarkIcon label={l} size={18} />
             <b className="num">{rated.counts[l]}</b>
           </span>
         ))}
@@ -148,11 +163,12 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
 
   const options = [...moment.options].sort((a, b) => b.win - a.win);
   const best = moment.options.find((o) => o.best)!;
+  const played = moment.options.find((o) => o.played);
   const advice = moment.advice;
   return (
     <section className="current">
       <div className="c-head">
-        <MarkIcon label={moment.label} size={20} />
+        <MarkIcon label={moment.label} size={24} />
         <b className={`c-label t-${moment.label}`}>{WORD[moment.label]}</b>
         {moment.label !== "Decided" && moment.loss > 0.0005 && <b className="num down">{points(-moment.loss)}</b>}
         <span className="spacer" />
@@ -160,11 +176,21 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
           <button className={showBest ? "tog on" : "tog"} onClick={() => setShowBest(!showBest)} aria-pressed={showBest}>Best on board</button>
         )}
       </div>
+      {!best.played && best.plan && (
+        <div className="plan" onPointerEnter={() => onHover(best.target)} onPointerLeave={() => onHover(null)}>
+          <div className="p-head">
+            <MarkIcon label="Best" size={16} />
+            <span>{played?.text === "End the turn" ? "Instead of ending the turn" : "Best plan"}</span>
+            <span className="muted">highest estimated chance to win</span>
+          </div>
+          <ol>{best.plan.map((t, k) => <li key={k}>{step(t)}</li>)}</ol>
+        </div>
+      )}
       <table className="opts">
         <tbody>
           {options.map((o, k) => (
             <tr key={k} className={o.played ? "played" : undefined} onPointerEnter={() => onHover(o.target)} onPointerLeave={() => onHover(null)}>
-              <td className="o-mark">{o.played ? <MarkIcon label={moment.label} size={14} /> : o.best ? <MarkIcon label="Best" size={14} /> : null}</td>
+              <td className="o-mark">{o.played ? <MarkIcon label={moment.label} size={18} /> : o.best ? <MarkIcon label="Best" size={18} /> : null}</td>
               <td className="o-text">
                 {o.text}
                 {o.suggested && <small className="bot" title={`${advice?.bot ?? "The bot"} suggests this`}>bot</small>}
@@ -185,9 +211,22 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
   );
 }
 
-/** Every action, grouped by turn; the viewer's rated decisions carry their mark. */
-export function Moves({ view, cursor, results, rated, threshold, go }: { view: View; cursor: number; results: Results; rated: Rated; threshold: number; go(i: number): void }) {
-  const labels = useMemo(() => new Map(rated.list.filter((x) => x.m).map((x) => [x.d.i, x.m!.label])), [rated]);
+export type MoveFilter = "all" | "mine" | "errors";
+const ERRORS = new Set<Label>(["Inaccuracy", "Mistake", "Blunder"]);
+
+/** Every action, grouped by turn. The viewer's rated decisions carry their mark
+ *  and what they cost; other rows show swings of the line. */
+export function Moves({ view, cursor, results, rated, threshold, filter, setFilter, go }: {
+  view: View; cursor: number; results: Results; rated: Rated; threshold: number;
+  filter: MoveFilter; setFilter(f: MoveFilter): void; go(i: number): void;
+}) {
+  const moments = useMemo(() => new Map(rated.list.filter((x) => x.m).map((x) => [x.d.i, x.m!])), [rated]);
+  const rows = useMemo(() => {
+    if (filter === "all") return view.log.map((_, k) => k);
+    if (filter === "mine") return rated.list.map((x) => x.d.i);
+    return rated.list.filter((x) => x.m && ERRORS.has(x.m.label)).map((x) => x.d.i);
+  }, [filter, view, rated]);
+  const errors = useMemo(() => rated.list.filter((x) => x.m && ERRORS.has(x.m.label)).length, [rated]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const row = box.current?.querySelector<HTMLElement>("[aria-current]");
@@ -195,24 +234,42 @@ export function Moves({ view, cursor, results, rated, threshold, go }: { view: V
     const b = box.current.getBoundingClientRect();
     const r = row.getBoundingClientRect();
     if (r.top < b.top || r.bottom > b.bottom) box.current.scrollTop += r.top - b.top - b.height / 3;
-  }, [cursor]);
+  }, [cursor, filter]);
+  const tabs: [MoveFilter, string, number][] = [["all", "All", view.log.length], ["mine", "Mine", rated.total], ["errors", "Errors", errors]];
   return (
-    <div className="moves" ref={box}>
-      {view.log.map((e, k) => {
-        const first = k === 0 || view.log[k - 1].turn !== e.turn;
-        const label = labels.get(k);
-        const q = swing(results.positions[k + 1], threshold) ? results.positions[k + 1] : undefined;
-        const mine = view.colors[e.by] === view.viewer;
-        return (
-          <button key={k} className={mine ? "mv mine" : "mv"} aria-current={k === cursor - 1 || undefined} onClick={() => go(k + 1)}>
-            <span className="mv-turn num">{first ? e.turn : ""}</span>
-            <i className="sq" style={{ background: PLAYER[view.colors[e.by]] }} />
-            <span className="mv-text">{e.dice ? `Rolled ${e.dice[0] + e.dice[1]}` : e.text}</span>
-            <span className="mv-mark">{label && label !== "Decided" && <MarkIcon label={label} size={14} />}</span>
-            <span className={`mv-d num ${real(q) ? (q!.d! > 0 ? "up" : "down") : ""}`}>{real(q) ? points(q!.d!) : ""}</span>
+    <div className="movelist">
+      <div className="m-tabs" role="tablist">
+        {tabs.map(([f, text, n]) => (
+          <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
+            {text}<span className="num">{n}</span>
           </button>
-        );
-      })}
+        ))}
+      </div>
+      <div className="moves" ref={box}>
+        {rows.map((k, n) => {
+          const e = view.log[k];
+          const first = n === 0 || view.log[rows[n - 1]].turn !== e.turn;
+          const m = moments.get(k);
+          const label = m && m.label !== "Decided" ? m.label : undefined;
+          const q = !m && swing(results.positions[k + 1], threshold) ? results.positions[k + 1] : undefined;
+          const mine = view.colors[e.by] === view.viewer;
+          const cost = label && label !== "Best" && m!.loss >= 0.005 ? m!.loss : 0;
+          return (
+            <button key={k} className={mine ? "mv mine" : "mv"} aria-current={k === cursor - 1 || undefined} onClick={() => go(k + 1)}>
+              <span className="mv-turn num">{first ? e.turn : ""}</span>
+              <i className="sq" style={{ background: PLAYER[view.colors[e.by]] }} />
+              <span className="mv-text">{e.dice ? `Rolled ${e.dice[0] + e.dice[1]}` : e.text}</span>
+              <span className="mv-mark">{label && <MarkIcon label={label} size={18} />}</span>
+              {cost ? (
+                <span className={`mv-d num t-${label}`}>{points(-cost)}</span>
+              ) : (
+                <span className={`mv-d num ${real(q) ? (q!.d! > 0 ? "up" : "down") : ""}`}>{real(q) ? points(q!.d!) : ""}</span>
+              )}
+            </button>
+          );
+        })}
+        {!rows.length && <p className="muted m-none">{filter === "errors" ? "No inaccuracies, mistakes or blunders" : "No rated decisions yet"}</p>}
+      </div>
     </div>
   );
 }

@@ -26,17 +26,19 @@ const Land = memo(function Land({ board }: { board: BoardData }) {
   return (
     <g>
       {board.ports.map((p, k) => {
-        const px = p.x * S;
-        const py = p.y * S;
+        // A harbour: a shallow wedge from its two corners out to sea, and the
+        // rate on a small square in the resource's colour (plain for 3:1).
+        const [a, b] = p.nodes.map((id) => board.nodes[id].map((v) => v * S));
+        const mx = (a[0] + b[0]) / 2;
+        const my = (a[1] + b[1]) / 2;
+        const tx = mx + (p.x * S - mx) * 0.62;
+        const ty = my + (p.y * S - my) * 0.62;
         const look = p.res ? LAND[p.res] : null;
         return (
-          <g key={`p${k}`}>
-            {p.nodes.map((id) => {
-              const [nx, ny] = board.nodes[id].map((v) => v * S);
-              return <line key={id} x1={px} y1={py} x2={px + (nx - px) * 0.8} y2={py + (ny - py) * 0.8} stroke="var(--port-line)" strokeWidth="3" />;
-            })}
-            <rect x={px - 13} y={py - 9} width="26" height="18" fill={look ? look.fill : "var(--port)"} />
-            <text x={px} y={py + 4} textAnchor="middle" className="b-port">{p.res ? "2:1" : "3:1"}</text>
+          <g key={`p${k}`} className="b-port">
+            <polygon points={`${a[0]},${a[1]} ${b[0]},${b[1]} ${tx},${ty}`} className="b-dock" />
+            <rect x={tx - 9} y={ty - 9} width="18" height="18" fill={look ? look.fill : "var(--port)"} />
+            <text x={tx} y={ty + 3.3} textAnchor="middle" className={look ? "on-res" : undefined}>{p.res ? "2:1" : "3:1"}</text>
           </g>
         );
       })}

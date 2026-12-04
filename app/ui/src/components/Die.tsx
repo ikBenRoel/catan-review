@@ -19,9 +19,9 @@ export function Die({ value, size = 28, rolling = 0 }: { value: number; size?: n
   }, [value, rolling]);
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" role="img" aria-label={`die showing ${value}`} className="die">
-      <rect width="28" height="28" rx="4" fill="#efeae0" />
+      <rect width="28" height="28" rx="4" className="die-face" />
       {SPOTS[face].map((k) => (
-        <circle key={k} cx={7 + (k % 3) * 7} cy={7 + Math.floor(k / 3) * 7} r="2.4" fill="#23252a" />
+        <circle key={k} cx={7 + (k % 3) * 7} cy={7 + Math.floor(k / 3) * 7} r="2.4" className="die-pip" />
       ))}
     </svg>
   );
