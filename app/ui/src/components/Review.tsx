@@ -103,6 +103,9 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
                 onClick={() => go(d.i + 1)} aria-label={`${m.label}, turn ${d.turn}`} title={`${m.label}, turn ${d.turn}`} className={`g-dot l-${m.label}`} />
             ) : null,
           )}
+          {results.positions[cursor] && (
+            <i className="g-now" style={{ left: `${(xs(cursor) / W) * 100}%`, top: `${(1 - Math.max(0, Math.min(1, results.positions[cursor].p))) * 100}%` }} />
+          )}
         </div>
       </div>
       <div className="g-axis num">
