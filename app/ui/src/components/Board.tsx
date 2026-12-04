@@ -83,8 +83,17 @@ function at(board: BoardData, target: NonNullable<Target>) {
 }
 
 /** A filled patch where a move went, in its rating's colour, with the mark. */
-function Spot({ board, target, kind, badge }: { board: BoardData; target: Target; kind: Label | "last" | "hover"; badge?: Label }) {
+function Spot({ board, target, kind, badge, later }: { board: BoardData; target: Target; kind: Label | "last" | "hover"; badge?: Label; later?: boolean }) {
   if (!target) return null;
+  if (later) {
+    // A later build of the plan: smaller and fainter than its first step.
+    const { x, y, line } = at(board, target);
+    return line ? (
+      <line className="b-spot" x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke={`var(--${kind})`} strokeWidth="9" opacity=".4" />
+    ) : (
+      <circle className="b-spot" cx={x} cy={y} r={S * 0.24} fill={`var(--${kind})`} opacity=".4" />
+    );
+  }
   const { x, y, line, tile } = at(board, target);
   const fill = `var(--${kind})`;
   return (
@@ -119,14 +128,25 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
   const frame = view.frames[cursor];
   const last = cursor > 0 ? view.log[cursor - 1] : null;
 
+  // Crop to what is drawn: the land hexes and the harbour squares, no open sea.
   const box = useMemo(() => {
-    const pts = [...board.tiles, ...board.ports];
-    const xs = pts.map((t) => t.x);
-    const ys = pts.map((t) => t.y);
-    const pad = 0.4;
-    return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + 2 * pad, Math.max(...ys) - Math.min(...ys) + 2 * pad]
-      .map((v) => v * S)
-      .join(" ");
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const t of board.tiles) {
+      xs.push((t.x - 0.83) * S, (t.x + 0.83) * S);
+      ys.push((t.y - 0.95) * S, (t.y + 0.95) * S);
+    }
+    for (const p of board.ports) {
+      const [a, b] = p.nodes.map((id) => board.nodes[id].map((v) => v * S));
+      const mx = (a[0] + b[0]) / 2;
+      const my = (a[1] + b[1]) / 2;
+      xs.push(mx + (p.x * S - mx) * 0.62 - 10, mx + (p.x * S - mx) * 0.62 + 10);
+      ys.push(my + (p.y * S - my) * 0.62 - 10, my + (p.y * S - my) * 0.62 + 10);
+    }
+    const pad = 4;
+    const x0 = Math.min(...xs) - pad;
+    const y0 = Math.min(...ys) - pad;
+    return [x0, y0, Math.max(...xs) + pad - x0, Math.max(...ys) + pad - y0].map((v) => v.toFixed(1)).join(" ");
   }, [board]);
 
   const node = (id: number) => board.nodes[id].map((v) => v * S);
@@ -139,6 +159,7 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
   const shownBest = best && !best.played && rated!.clear !== false ? best : undefined;
   // A plan that starts with a trade still builds somewhere: show where.
   const planAt = shownBest?.planAt && !same(shownBest.planAt, shownBest.target) ? shownBest.planAt : null;
+  const planMore = (shownBest?.planMore ?? []).filter((t) => t && !same(t, shownBest!.target) && !same(t, planAt));
 
   return (
     <svg className="board" viewBox={box} role="img" aria-label="Board at the selected action">
@@ -163,6 +184,7 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
         </g>
       )}
       {last?.target && !played && <Spot board={board} target={last.target} kind="last" />}
+      {showBest && planMore.map((t, k) => <Spot key={`m${k}`} board={board} target={t} kind="Best" later />)}
       {showBest && shownBest && shownBest.target && <Spot board={board} target={shownBest.target} kind="Best" badge="Best" />}
       {showBest && planAt && <Spot board={board} target={planAt} kind="Best" badge={shownBest?.target ? undefined : "Best"} />}
       {played && <Spot board={board} target={played.target} kind={rated!.label} />}

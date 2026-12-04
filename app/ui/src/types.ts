@@ -120,6 +120,8 @@ export interface Option {
   plan?: string[];
   /** Best option with a plan: where the plan's first build goes (null: no build). */
   planAt?: Target;
+  /** Best option with a plan: where its later builds go, in order. */
+  planMore?: Target[];
 }
 
 /** The move the chosen bot would make; win is from the simulations. */

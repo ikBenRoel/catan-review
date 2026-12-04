@@ -34,7 +34,7 @@ COARSE = 48  # first pass over the whole line
 # Bump when the win estimates change (candidate pool, playout streams, steal
 # draws...): analyses of another version get a new file, the old file stays.
 ENGINE_VERSION = 3  # 2: night E12 pool, E15 dice/steal streams, E16 steal draws; 3: E17 planner vote, fresh opponent dev cards
-PLAN_VERSION = 6  # bump when the plan logic changes: saved plans of other versions are dropped on load
+PLAN_VERSION = 7  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
 def mix(*parts):
@@ -395,13 +395,13 @@ class Analysis:
 
     def plan(self, i, m, action):
         """{"texts": ``action`` plus the rest of the turn after it, "at": the
-        target of its first build}, or None when it is a single step. Worked
+        target of its first build, "more": targets of later builds}, or None when it is a single step. Worked
         out once per option and kept."""
         key = repr(action)
         plans = m.setdefault("plans", {})
         if key not in plans:
-            texts, at = self.match.describe_plan(i, self.viewer, action, mix(self.seed, "plan", i))
-            plans[key] = {"texts": texts, "at": at} if len(texts) > 1 else {}
+            texts, ats = self.match.describe_plan(i, self.viewer, action, mix(self.seed, "plan", i))
+            plans[key] = {"texts": texts, "at": ats[0] if ats else None, "more": ats[1:]} if len(texts) > 1 else {}
             self.dirty = True
         return plans[key] or None
 
@@ -458,7 +458,7 @@ class Analysis:
                     "played": c == mine,
                     "best": c == shown,
                     "suggested": c == suggested,
-                    **({"plan": plan["texts"], "planAt": plan["at"]} if c == best and plan else {}),
+                    **({"plan": plan["texts"], "planAt": plan["at"], "planMore": plan.get("more", [])} if c == best and plan else {}),
                 }
                 for c in order
             ],
