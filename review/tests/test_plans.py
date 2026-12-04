@@ -103,3 +103,31 @@ def test_continue_turn_stops_before_random_actions():
     w = sample_world(g, VIEWER, random.Random(0))
     steps = continue_turn(w, VIEWER)
     assert all(a.action_type not in (T.END_TURN, T.ROLL, T.BUY_DEVELOPMENT_CARD) for a in steps)
+
+
+def test_plan_stops_after_a_random_first_step():
+    """Rolling or buying a dev card has a random outcome: the plan is that one
+    step, never a continuation that depends on made-up dice or a drawn card."""
+    game = Game(make_players(WeightedRandomPlayer), seed=11)
+    checked = set()
+    for _ in range(4000):
+        if game.winning_color() is not None or checked == {T.ROLL, T.BUY_DEVELOPMENT_CARD}:
+            break
+        if game.state.current_color() == VIEWER:
+            for a in game.playable_actions:
+                if a.action_type in (T.ROLL, T.BUY_DEVELOPMENT_CARD):
+                    for seed in range(4):
+                        assert plan_for(game, VIEWER, a, seed) == [a]
+                    checked.add(a.action_type)
+        game.play_tick()
+    assert T.ROLL in checked
+
+
+def test_label_agrees_with_accuracy():
+    import analyze
+
+    for loss in (0.005, 0.02, 0.05, 0.12, 0.3):
+        for se in (0.0, 0.01, 0.05, 0.1):
+            label, acc = analyze.label_for(loss, se), analyze.accuracy(loss, se)
+            floor = {"Good": 88, "Inaccuracy": 60, "Mistake": 28, "Blunder": 0}[label]
+            assert acc >= floor, (loss, se, label, acc)

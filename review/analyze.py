@@ -46,10 +46,12 @@ REVIEWED = {
 MAX_CANDIDATES = 5
 PLAYOUT_TURN_CAP = 250  # extra turns per playout before calling it unfinished
 
-LABELS = [  # (max loss in win chance, label)
-    (0.03, "Good"),
-    (0.07, "Inaccuracy"),
-    (0.15, "Mistake"),
+LABELS = [  # (max loss in win chance, minus ACC_K standard errors; label)
+    # Chosen so label and accuracy agree: Good >= 88, Inaccuracy >= 61,
+    # Mistake >= 29, Blunder below (see accuracy()).
+    (0.01, "Good"),
+    (0.04, "Inaccuracy"),
+    (0.10, "Mistake"),
     (1.01, "Blunder"),
 ]
 
@@ -90,6 +92,17 @@ _PLAN_STOP = {
 }
 
 
+def _turn_goes_on(world, action):
+    """After ``action`` (already executed on ``world``), may the plan go on?
+    Not after a random outcome: dice, a dev-card draw, a stolen card, or a
+    Monopoly (it takes from the sampled, not the real, hands)."""
+    if world.winning_color() is not None or action.action_type in _PLAN_STOP:
+        return False
+    if action.action_type == ActionType.PLAY_MONOPOLY:
+        return False
+    return not (action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None)
+
+
 def continue_turn(world, viewer, max_steps=20, on_step=None):
     """Plays ``viewer``'s own turn on ``world`` (a sampled copy, changed in
     place) with the value-bot policy, until it would end the turn, roll, buy a
@@ -119,8 +132,8 @@ def continue_turn(world, viewer, max_steps=20, on_step=None):
             on_step(world, action)
         world.execute(action, validate_action=False)
         done.append(action)
-        if action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None:
-            break  # the stolen card is random
+        if not _turn_goes_on(world, action):
+            break
     return done
 
 
@@ -135,9 +148,7 @@ def plan_for(game, viewer, action, seed, describe=None):
     if describe:
         texts.append(describe(world, action))
     world.execute(action, validate_action=False)
-    if world.winning_color() is None and not (
-        action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None
-    ):
+    if _turn_goes_on(world, action):
         steps += continue_turn(
             world, viewer, on_step=(lambda w, a: texts.append(describe(w, a))) if describe else None
         )
@@ -177,9 +188,7 @@ def pick_candidates(game, viewer, played, rng, max_candidates=None):
     for a in pool:
         w = world.copy()
         w.execute(a, validate_action=False)
-        if w.winning_color() is None and not (
-            a.action_type == ActionType.MOVE_ROBBER and a.value[1] is not None
-        ):
+        if _turn_goes_on(w, a):
             continue_turn(w, viewer)
         scored.append((_value_fn(w, viewer), a))
     scored.sort(key=lambda x: x[0], reverse=True)
@@ -268,13 +277,13 @@ def estimate_adaptive(game, viewer, candidates, rng, workers=1, start=32, step=3
 
 
 def label_for(loss, stderr):
-    # A loss inside the noise of the estimate is not called a mistake.
+    """Label from the same noise-adjusted loss as accuracy(): a loss inside
+    ACC_K standard errors is not called a mistake."""
     if loss <= 0:
         return "Best"
-    if loss <= 2 * stderr:
-        return "Good"
+    adj = loss - ACC_K * stderr
     for limit, name in LABELS:
-        if loss <= limit:
+        if adj <= limit:
             return name
     return "Blunder"
 
