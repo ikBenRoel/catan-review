@@ -121,8 +121,9 @@ impl State {
     }
 
     /// The value bot's choice among ``actions`` (the playable ones): the first
-    /// with the highest value after playing it. Looking ahead uses up chance,
-    /// as in Python, where the copies share the game's random stream.
+    /// with the highest value after playing it. Looking ahead uses up chance
+    /// from a tape (as in Python, where the copies share the game's random
+    /// stream); with random chance it works on a fork and uses up nothing.
     pub fn decide(&self, actions: &[Action], chance: &mut Chance) -> Action {
         if actions.len() == 1 {
             return actions[0];
@@ -132,7 +133,12 @@ impl State {
         let mut best_value = f64::NEG_INFINITY;
         for action in actions {
             let mut next = self.clone();
-            next.apply(action, None, chance);
+            // Random: look ahead on a copy of the streams (same for every option);
+            // a tape is shared, as its recorded outcomes include these draws
+            match chance.fork() {
+                Some(mut fork) => next.apply(action, None, &mut fork),
+                None => next.apply(action, None, chance),
+            }
             let value = next.value(seat);
             if value > best_value {
                 best_value = value;
