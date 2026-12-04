@@ -287,13 +287,19 @@ class Engine:
                 return True  # the game was removed meanwhile
             self.recent.append((time.time(), games))
             self.working = {"game": a.match.id, "viewer": a.viewer.value, "kind": kind}
+            seat = None
             if kind == "moment":
                 report = a.moment_report(arg, self.settings)
                 update = self._update(a, {}, {arg: report} if report else {})
+                # Pages watching another seat of this game refresh its tile.
+                with a.lock:
+                    seat = {"t": "seat", "game": a.match.id, "viewer": a.viewer.value, "summary": a.summary(self.settings)}
             else:
                 changed = {j for i in arg[0] for j in (i, i + 1) if j <= a.match.size}
                 update = self._update(a, {j: r for j in sorted(changed) if (r := a.position_report(j))}, {})
         self.publish(update)
+        if seat:
+            self.publish(seat)
         return True
 
     def _run(self):

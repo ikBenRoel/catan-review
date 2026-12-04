@@ -99,7 +99,11 @@ export function useLive(game: string | null, viewer: string | null, cursor: numb
           h.onSettings(m.settings);
           watch();
         } else if (m.t === "error") h.onError(m.message);
-        else if (m.t === "finished") {
+        else if (m.t === "seat") {
+          const { game, viewer } = latest.current;
+          if (m.game === game && m.viewer !== viewer)
+            setResults((old) => (old.key === latest.current.key ? { ...old, others: { ...old.others, [m.viewer]: m.summary } } : old));
+        } else if (m.t === "finished") {
           const { game, viewer } = latest.current;
           if (m.viewer === viewer) h.onFinished(m.name);
           // Another seat of this game finished: fetch its accuracy (watch only, no analyse).
