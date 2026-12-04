@@ -51,22 +51,20 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
   const xs = (i: number) => (i / Math.max(1, N)) * W;
   // 1 unit inset, so a line at 0% or 100% stays visible.
   const ys = (p: number) => H - 1 - Math.max(0, Math.min(1, p)) * (H - 2);
-  const { line, area, spread } = useMemo(() => {
+  const { line, spread, range } = useMemo(() => {
     const pts: [number, number, number][] = [];
     for (let i = 0; i <= N; i++) {
       const q = results.positions[i];
       if (q) pts.push([xs(i), q.p, q.se]);
     }
-    if (!pts.length) return { line: "", area: "", spread: "" };
+    if (!pts.length) return { line: "", spread: "", range: 1 };
     const xy = (x: number, p: number) => `${x.toFixed(1)},${ys(p).toFixed(1)}`;
     const line = pts.map(([x, p]) => xy(x, p)).join(" L");
     const up = pts.map(([x, p, se]) => xy(x, p + 2 * se)).join(" L");
     const down = [...pts].reverse().map(([x, p, se]) => xy(x, p - 2 * se)).join(" L");
-    return {
-      line,
-      area: `M${pts[0][0].toFixed(1)},${H} L${line} L${pts[pts.length - 1][0].toFixed(1)},${H} Z`,
-      spread: `M${up} L${down} Z`,
-    };
+    // Height follows how far the game moved after the start (every game starts near even).
+    const ps = pts.slice(1).map(([, p]) => p);
+    return { line, spread: `M${up} L${down} Z`, range: ps.length ? Math.max(...ps) - Math.min(...ps) : 1 };
   }, [results.positions, N]);
   const svg = useRef<SVGSVGElement>(null);
   const scrub = (e: PointerEvent<SVGSVGElement>) => {
@@ -84,12 +82,15 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
   }, [view]);
   return (
     <div className="graph">
-      <div className="g-plot">
+      {/* The axis is always 0-100%; a flat game just gets a shorter plot. */}
+      <div className="g-plot" style={{ height: Math.round(76 + 56 * Math.min(1, range / 0.5)) }}>
+        <span className="g-y y100 num">100</span>
+        <span className="g-y y50 num">50</span>
+        <span className="g-y y0 num">0</span>
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onPointerDown={scrub} onPointerMove={scrub}>
-          <rect width={W} height={H} className="g-bg" />
-          {area && <path d={area} className="g-area" />}
+          <line x1="0" x2={W} y1={ys(1)} y2={ys(1)} className="g-grid" />
+          <line x1="0" x2={W} y1={ys(0)} y2={ys(0)} className="g-base" />
           {spread && <path d={spread} className="g-band" />}
-          {[0.25, 0.75].map((p) => <line key={p} x1="0" x2={W} y1={ys(p)} y2={ys(p)} className="g-grid" />)}
           <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
           {ticks.map((t) => <line key={t.i} x1={xs(t.i)} x2={xs(t.i)} y1="0" y2={H} className="g-grid" />)}
           {line && <path d={`M${line}`} className="g-line" />}
