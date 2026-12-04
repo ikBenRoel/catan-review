@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { Results } from "./api";
 import { RES, RESOURCES, swing } from "./format";
-import type { Prefs } from "./prefs";
+import type { Playback } from "./prefs";
 import { play, type Cue } from "./sound";
 import type { View } from "./types";
 
@@ -38,14 +38,14 @@ const SOUND: Record<string, Cue> = {
 
 /** Whether the cursor just moved one action forward (and so should be acted
  *  out), and how long until that action takes effect. */
-export function useStep(view: View | null, cursor: number, prefs: Prefs) {
+export function useStep(view: View | null, cursor: number, prefs: Playback) {
   const key = view ? `${view.id}:${view.viewer}` : "";
   const [step, setStep] = useState({ key, cursor, forward: false, n: 0 });
   if (step.key !== key || step.cursor !== cursor)
     setStep({ key, cursor, forward: step.key === key && cursor === step.cursor + 1, n: step.n + 1 });
   const type = view?.log[cursor - 1]?.type ?? "";
-  const still = prefs.motion === "off";
-  const scale = (prefs.motion === "slow" ? 1.6 : 1) / Math.max(1, prefs.speed);
+  const still = prefs.still;
+  const scale = 1 / Math.max(1, prefs.speed);
   const rolling = step.forward && type === "ROLL" && !still;
   return {
     ...step,
@@ -151,7 +151,7 @@ function fly(view: View, cursor: number, ms: number) {
 interface Playing {
   view: View | null;
   cursor: number;
-  prefs: Prefs;
+  prefs: Playback;
   results: RefObject<Results>;
   mainOnly: boolean;
   go(i: number): void;
@@ -198,11 +198,10 @@ export function usePlayer({ view, cursor, prefs, results, mainOnly, go }: Playin
     // A long walk to the next decision moves along faster.
     const hurry = run.until === null ? 1 : Math.max(1, Math.min(2.5, (run.until - run.from) / 12));
     ms /= prefs.speed * hurry;
-    if (prefs.motion === "slow") ms *= 1.4;
     setWait(Math.round(ms));
     const t = setTimeout(() => go(cursor + 1), ms);
     return () => clearTimeout(t);
-  }, [run, cursor, view, N, prefs.speed, prefs.stopAtMistake, prefs.motion, mainOnly, go]);
+  }, [run, cursor, view, N, prefs.speed, prefs.stopAtMistake, mainOnly, go]);
 
   return { playing: run !== null, until: run?.until ?? null, wait, start, stop };
 }

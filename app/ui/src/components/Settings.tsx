@@ -78,15 +78,13 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
     >
       <h3>View</h3>
       <Field label="Theme"><Choice value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={[["system", "System"], ["dark", "Dark"], ["light", "Light"]]} /></Field>
-      <Field label="Animation"><Choice value={prefs.motion} onChange={(motion) => setPrefs({ motion })} options={[["off", "Off"], ["normal", "Normal"], ["slow", "Slow"]]} /></Field>
-      <Field label="Sound" hint="Dice and pieces">
+      <Field label="Sound">
         <input type="range" aria-label="Volume" min="0" max="1" step="0.05" value={prefs.sound ? prefs.volume : 0}
           onChange={(e) => { const v = Number(e.target.value); setPrefs(v > 0 ? { volume: v, sound: true } : { sound: false }); }}
           onPointerUp={() => play("settlement")} />
       </Field>
       <Field label="Playback speed"><Choice value={prefs.speed} onChange={(speed) => setPrefs({ speed })} options={[[0.5, "0.5×"], [1, "1×"], [2, "2×"], [4, "4×"]]} /></Field>
-      <Field label="Going to your next decision" hint="Walk shows every action on the way"><Choice value={prefs.walk} onChange={(walk) => setPrefs({ walk })} options={[[true, "Walk"], [false, "Jump"]]} /></Field>
-      <Field label="Pause at my mistakes"><Choice value={prefs.stopAtMistake} onChange={(stopAtMistake) => setPrefs({ stopAtMistake })} options={SWITCH} /></Field>
+      <Field label="Stop playback at my mistakes"><Choice value={prefs.stopAtMistake} onChange={(stopAtMistake) => setPrefs({ stopAtMistake })} options={SWITCH} /></Field>
       <Field label="Analyse a game when it opens"><Choice value={prefs.autoAnalyse} onChange={(autoAnalyse) => setPrefs({ autoAnalyse })} options={SWITCH} /></Field>
 
       <h3>Analysis</h3>

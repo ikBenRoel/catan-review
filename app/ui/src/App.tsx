@@ -133,9 +133,9 @@ export default function App() {
     if (direction > 0 && player.until !== null) return manual(player.until);
     const d = direction > 0 ? list.find((d) => d.i + 1 > cursor) : [...list].reverse().find((d) => d.i + 1 < cursor);
     if (!d) return;
-    if (direction > 0 && prefs.walk) player.start(d.i + 1);
+    if (direction > 0) player.start(d.i + 1);
     else manual(d.i + 1);
-  }, [view, cursor, mainOnly, player.until, player.start, prefs.walk, manual]);
+  }, [view, cursor, mainOnly, player.until, player.start, manual]);
 
   const toggle = useCallback(() => (player.playing ? player.stop() : player.start(null)), [player.playing, player.start, player.stop]);
 
