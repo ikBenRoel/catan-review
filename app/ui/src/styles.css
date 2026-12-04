@@ -94,7 +94,7 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 2; }
 .b-num.hot text, .b-num.hot circle ~ circle { fill: var(--hot); }
 .b-roll { fill: #fff; opacity: .22; }
 .b-roll.blocked { fill: #000; }
-.b-later text { font: 700 10.5px var(--cond); fill: #fff; pointer-events: none; }
+.b-later text { font-family: var(--cond); font-weight: 700; fill: #fff; pointer-events: none; }
 .b-spot circle, .b-spot line, .b-spot polygon { pointer-events: none; }
 .mark text { font: 700 11px var(--cond); fill: #fff; }
 .mark text.two { font-size: 10px; letter-spacing: -.6px; }

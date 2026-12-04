@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PLAYER } from "../format";
 import type { Board as BoardData, Label, Moment, Target, View } from "../types";
 import { GLYPHS } from "./Art";
@@ -82,22 +82,33 @@ function at(board: BoardData, target: NonNullable<Target>) {
   return { x: (line[0][0] + line[1][0]) / 2, y: (line[0][1] + line[1][1]) / 2, line, tile: false };
 }
 
+/** A later build's step number: a small solid disc, at least ~9 px on screen. */
+function Step({ x, y, n, unit }: { x: number; y: number; n: number; unit: number }) {
+  const f = Math.max(10.5, 9.5 / unit); // font size in board units
+  return (
+    <g className="b-spot b-later">
+      <circle cx={x} cy={y} r={f * 0.72} fill="var(--Best)" />
+      <text x={x} y={y + f * 0.34} textAnchor="middle" fontSize={f}>{n}</text>
+    </g>
+  );
+}
+
 /** A filled patch where a move went, in its rating's colour, with the mark. */
-function Spot({ board, target, kind, badge, later }: { board: BoardData; target: Target; kind: Label | "last" | "hover"; badge?: Label; later?: number }) {
+function Spot({ board, target, kind, badge, later, unit = 1, lifted }: { board: BoardData; target: Target; kind: Label | "last" | "hover"; badge?: Label; later?: number; unit?: number; lifted?: boolean }) {
   if (!target) return null;
   if (later) {
     // A later build of the plan: smaller and fainter than its first step, with
-    // its place in the plan (the first build carries the star).
+    // its place in the plan (the first build carries the star). On the played
+    // move's spot the number is drawn above the pieces instead (see Board).
     const { x, y, line } = at(board, target);
     return (
-      <g className="b-spot b-later">
+      <g className="b-spot">
         {line ? (
           <line x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke={`var(--${kind})`} strokeWidth="9" opacity=".4" />
         ) : (
           <circle cx={x} cy={y} r={S * 0.24} fill={`var(--${kind})`} opacity=".4" />
         )}
-        <circle cx={x} cy={y} r="7.5" fill={`var(--${kind})`} />
-        <text x={x} y={y + 3.6} textAnchor="middle">{later}</text>
+        {!lifted && <Step x={x} y={y} n={later} unit={unit} />}
       </g>
     );
   }
@@ -132,6 +143,9 @@ interface Props {
 
 export function Board({ view, cursor, moment, showBest, hover }: Props) {
   const { board, colors } = view;
+  // Screen pixels per board unit, so step numbers stay readable on a phone.
+  const ref = useRef<SVGSVGElement>(null);
+  const [unit, setUnit] = useState(1);
   const frame = view.frames[cursor];
   const last = cursor > 0 ? view.log[cursor - 1] : null;
 
@@ -153,8 +167,21 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
     const pad = 4;
     const x0 = Math.min(...xs) - pad;
     const y0 = Math.min(...ys) - pad;
-    return [x0, y0, Math.max(...xs) + pad - x0, Math.max(...ys) + pad - y0].map((v) => v.toFixed(1)).join(" ");
+    return [x0, y0, Math.max(...xs) + pad - x0, Math.max(...ys) + pad - y0].map((v) => +v.toFixed(1));
   }, [board]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height) setUnit(Math.min(r.width / box[2], r.height / box[3]));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [box]);
 
   const node = (id: number) => board.nodes[id].map((v) => v * S);
   const robber = board.tiles.find((t) => t.id === frame.rob);
@@ -169,7 +196,7 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
   const planMore = (shownBest?.planMore ?? []).filter((t) => t && !same(t, shownBest!.target) && !same(t, planAt));
 
   return (
-    <svg className="board" viewBox={box} role="img" aria-label="Board at the selected action">
+    <svg ref={ref} className="board" viewBox={box.join(" ")} role="img" aria-label="Board at the selected action">
       <Land board={board} />
       {rolled && rolled !== 7 &&
         board.tiles.filter((t) => t.num === rolled).map((t) => (
@@ -191,7 +218,7 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
         </g>
       )}
       {last?.target && !played && <Spot board={board} target={last.target} kind="last" />}
-      {showBest && planMore.map((t, k) => <Spot key={`m${k}`} board={board} target={t} kind="Best" later={k + 2} />)}
+      {showBest && planMore.map((t, k) => <Spot key={`m${k}`} board={board} target={t} kind="Best" later={k + 2} unit={unit} lifted={!!played && same(t, played.target)} />)}
       {showBest && shownBest && shownBest.target && <Spot board={board} target={shownBest.target} kind="Best" badge="Best" />}
       {showBest && planAt && <Spot board={board} target={planAt} kind="Best" badge={shownBest?.target ? undefined : "Best"} />}
       {played && <Spot board={board} target={played.target} kind={rated!.label} />}
@@ -200,6 +227,12 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
         return <path key={`${n}${kind}`} d={kind === "c" ? CITY : SETTLEMENT} transform={`translate(${x} ${y})`} fill={PLAYER[colors[c]]} className="b-piece" />;
       })}
       {played?.target && (() => { const { x, y } = at(board, played.target); return <Mark label={rated!.label} x={x + 13} y={y - 15} r={9} />; })()}
+      {showBest && played?.target && planMore.map((t, k) => {
+        // A later step on the played spot: its number sits opposite the mark.
+        if (!t || !same(t, played.target)) return null;
+        const { x, y } = at(board, t);
+        return <Step key={`l${k}`} x={x - 13} y={y + 15} n={k + 2} unit={unit} />;
+      })}
       {hover && <Spot board={board} target={hover} kind="hover" />}
     </svg>
   );
