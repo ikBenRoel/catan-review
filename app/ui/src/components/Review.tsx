@@ -158,11 +158,11 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
   const [all, setAll] = useState(false);
   const entry = view.log[cursor - 1];
   const here = results.positions[cursor];
-  if (!entry) return <section className="current"><p className="muted">Start of the game</p></section>;
+  if (!entry) return <section className="current line"><p className="muted">Start of the game</p></section>;
 
   if (!isDecision || !moment) {
     return (
-      <section className="current">
+      <section className={isDecision ? "current" : "current line"}>
         <div className="c-head">
           <i className="sq" style={{ background: PLAYER[view.colors[entry.by]] }} />
           <span className="c-text">{entry.text}</span>

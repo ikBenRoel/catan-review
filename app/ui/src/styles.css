@@ -160,6 +160,8 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 2; }
 .l-Inaccuracy { background: var(--Inaccuracy); } .l-Mistake { background: var(--Mistake); } .l-Blunder { background: var(--Blunder); }
 
 .current { padding: 10px 14px 8px; display: grid; gap: 6px; min-height: 150px; align-content: start; }
+/* Not a rated decision: one line, no reserved height. */
+.current.line { min-height: 0; padding: 8px 14px; }
 .c-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .c-label { font: 700 19px var(--cond); }
 .c-head .num { font-size: 17px; font-weight: 700; }
