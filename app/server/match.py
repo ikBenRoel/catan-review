@@ -100,11 +100,14 @@ class Match:
 
     def describe_plan(self, i, viewer, action, seed):
         """Text of ``action`` and the rest of the viewer's turn after it, each
-        step described where it is played (a world sampled for the viewer)."""
+        step described where it is played (a world sampled for the viewer),
+        and the board target of the plan's first build (None without one)."""
         with _words:
             build.VIEWER = viewer
             game = self.positions()[i]
-            return analyze.plan_for(game, viewer, action, seed, describe=build.choice_text)[1]
+            steps, texts = analyze.plan_for(game, viewer, action, seed, describe=build.choice_text)
+            at = next((build.target(game, a) for a in steps if build.kind(a) == "build"), None)
+            return texts, at
 
     # ---------------------------------------------------------------- view
 

@@ -184,7 +184,7 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
         <b className={`c-label t-${moment.label}`}>{WORD[moment.label]}</b>
         {clear && moment.label !== "Decided" && moment.loss > 0.0005 && <b className="num down">{points(-moment.loss)}</b>}
         <span className="spacer" />
-        {best && best.target && (
+        {best && (best.target || best.planAt) && (
           <button className={showBest ? "tog on" : "tog"} onClick={() => setShowBest(!showBest)} aria-pressed={showBest}>Best on board</button>
         )}
       </div>
@@ -197,7 +197,7 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
         <tbody>
           {rows.map((o, k) => (
             <Fragment key={k}>
-              <tr className={o.played ? "played" : undefined} onPointerEnter={() => onHover(o.target)} onPointerLeave={() => onHover(null)}
+              <tr className={o.played ? "played" : undefined} onPointerEnter={() => onHover(o.target ?? o.planAt ?? null)} onPointerLeave={() => onHover(null)}
                 title={o === best ? "Highest estimated chance to win" : undefined}>
                 <td className="o-mark">{o.played ? <MarkIcon label={moment.label} size={18} /> : o === best ? <MarkIcon label="Best" size={18} /> : null}</td>
                 <td className="o-text">
@@ -208,7 +208,7 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
                 <td className="num o-d muted">{o === top ? "" : points(o.win - top.win)}</td>
               </tr>
               {o === best && then.length > 0 && (
-                <tr className="o-then" onPointerEnter={() => onHover(o.target)} onPointerLeave={() => onHover(null)}>
+                <tr className="o-then" onPointerEnter={() => onHover(o.planAt ?? o.target)} onPointerLeave={() => onHover(null)}>
                   <td />
                   <td colSpan={3}><span className="muted">then</span> {then.map(step).join(" · ")}</td>
                 </tr>

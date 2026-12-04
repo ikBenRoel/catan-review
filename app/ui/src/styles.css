@@ -270,6 +270,7 @@ input[type="search"] { width: 100%; }
   .s-vp b { font-size: 20px; }
   .dice .die { width: 16px; height: 16px; }
   .side { border-left: 0; grid-template-rows: none; }
-  .controls { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); order: -1; }
+  .controls { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); order: -2; }
+  .current { order: -1; }
   .moves { max-height: 50vh; }
 }

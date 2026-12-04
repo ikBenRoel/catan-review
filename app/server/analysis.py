@@ -31,7 +31,10 @@ from .settings import DATA, write_json
 
 SAVED = os.path.join(DATA, "analysis")
 COARSE = 48  # first pass over the whole line
-PLAN_VERSION = 5  # bump when the plan logic changes: saved plans of other versions are dropped on load
+# Bump when the win estimates change (candidate pool, playout streams, steal
+# draws...): analyses of another version get a new file, the old file stays.
+ENGINE_VERSION = 2  # 2: night E12 pool, E15 dice/steal streams, E16 steal draws
+PLAN_VERSION = 6  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
 def mix(*parts):
@@ -146,7 +149,7 @@ class Analysis:
         self.engine = engine
         self.seed = seed
         self.key = (match.id, viewer.value, engine, seed)
-        self.path = os.path.join(SAVED, f"{match.id}-{viewer.value}-{engine}-{seed}.json")
+        self.path = os.path.join(SAVED, f"{match.id}-{viewer.value}-{engine}-{seed}-v{ENGINE_VERSION}.json")
         self.positions = {}  # i -> bits
         self.moments = {}  # i -> {"limit", "options", "bits", "goal", "words", "advice"}
         self.dirty = False
@@ -286,7 +289,7 @@ class Analysis:
             "bits": [bytearray() for _ in options],
             "goal": 0,
             "words": self.match.describe_choices(i, self.viewer, options),
-            "plans": {},  # repr(option) -> texts of the turn plan that starts with it
+            "plans": {},  # repr(option) -> {texts, at} of the turn plan that starts with it
             "advice": {},  # bot -> {"action": repr, "by": bot that answered, "reason"}
         }
         self.moments[i] = m
@@ -391,13 +394,14 @@ class Analysis:
             self.dirty = True
 
     def plan(self, i, m, action):
-        """Texts of ``action`` plus the rest of the turn after it, or None when
-        it is a single step. Worked out once per option and kept."""
+        """{"texts": ``action`` plus the rest of the turn after it, "at": the
+        target of its first build}, or None when it is a single step. Worked
+        out once per option and kept."""
         key = repr(action)
         plans = m.setdefault("plans", {})
         if key not in plans:
-            texts = self.match.describe_plan(i, self.viewer, action, mix(self.seed, "plan", i))
-            plans[key] = texts if len(texts) > 1 else []
+            texts, at = self.match.describe_plan(i, self.viewer, action, mix(self.seed, "plan", i))
+            plans[key] = {"texts": texts, "at": at} if len(texts) > 1 else {}
             self.dirty = True
         return plans[key] or None
 
@@ -454,7 +458,7 @@ class Analysis:
                     "played": c == mine,
                     "best": c == shown,
                     "suggested": c == suggested,
-                    **({"plan": plan} if c == best and plan else {}),
+                    **({"plan": plan["texts"], "planAt": plan["at"]} if c == best and plan else {}),
                 }
                 for c in order
             ],

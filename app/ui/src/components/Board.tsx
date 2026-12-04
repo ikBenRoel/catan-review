@@ -101,6 +101,8 @@ function Spot({ board, target, kind, badge }: { board: BoardData; target: Target
   );
 }
 
+const same = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
+
 const SETTLEMENT = "M-7.5 7.5 V-2 L0 -9.5 L7.5 -2 V7.5 Z";
 const CITY = "M-12 8.5 V-3.5 L-5 -10.5 L2 -3.5 V-1.5 H12 V8.5 Z";
 
@@ -134,6 +136,9 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
   const rated = moment && moment.label !== "Decided" ? moment : null;
   const played = rated?.options.find((o) => o.played);
   const best = rated?.options.find((o) => o.best);
+  const shownBest = best && !best.played && rated!.clear !== false ? best : undefined;
+  // A plan that starts with a trade still builds somewhere: show where.
+  const planAt = shownBest?.planAt && !same(shownBest.planAt, shownBest.target) ? shownBest.planAt : null;
 
   return (
     <svg className="board" viewBox={box} role="img" aria-label="Board at the selected action">
@@ -158,7 +163,8 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
         </g>
       )}
       {last?.target && !played && <Spot board={board} target={last.target} kind="last" />}
-      {showBest && best && !best.played && rated!.clear !== false && best.target && <Spot board={board} target={best.target} kind="Best" badge="Best" />}
+      {showBest && shownBest && shownBest.target && <Spot board={board} target={shownBest.target} kind="Best" badge="Best" />}
+      {showBest && planAt && <Spot board={board} target={planAt} kind="Best" badge={shownBest?.target ? undefined : "Best"} />}
       {played && <Spot board={board} target={played.target} kind={rated!.label} />}
       {frame.b.map(([n, c, kind]) => {
         const [x, y] = node(n);

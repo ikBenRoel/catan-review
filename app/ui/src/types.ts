@@ -118,6 +118,8 @@ export interface Option {
   suggested: boolean;
   /** Best option only: this move and the rest of the turn after it, one text per step. */
   plan?: string[];
+  /** Best option with a plan: where the plan's first build goes (null: no build). */
+  planAt?: Target;
 }
 
 /** The move the chosen bot would make; win is from the simulations. */
