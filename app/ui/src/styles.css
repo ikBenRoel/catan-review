@@ -160,8 +160,6 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 2; }
 .l-Inaccuracy { background: var(--Inaccuracy); } .l-Mistake { background: var(--Mistake); } .l-Blunder { background: var(--Blunder); }
 
 .current { padding: 10px 14px 8px; display: grid; gap: 6px; min-height: 150px; align-content: start; }
-/* Not a rated decision: one line, no reserved height. */
-.current.line { min-height: 0; padding: 8px 14px; }
 .c-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .c-label { font: 700 19px var(--cond); }
 .c-head .num { font-size: 17px; font-weight: 700; }
@@ -253,6 +251,8 @@ input[type="search"] { width: 100%; }
 
 /* ------------------------------------------------------------ narrow */
 @media (max-width: 900px) {
+  /* Phone: a non-decision is one line, no reserved height (desktop keeps it so the move list doesn't jump). */
+  .current.line { min-height: 0; padding: 8px 14px; }
   .app { height: auto; min-height: 100%; }
   .top { gap: 6px; padding: 0 4px 0 10px; }
   .brand, .meta, .top .btn { display: none; }
