@@ -19,6 +19,7 @@ import time
 from catanatron.game import Game
 from catanatron.models.player import Color
 from catanatron.models.enums import ActionPrompt, ActionType
+from catanatron.state_functions import get_player_freqdeck
 from catanatron.players.value import ValueFunctionPlayer, get_value_fn
 
 from infoset import sample_world
@@ -200,10 +201,57 @@ def plan_seed_for(analysis_seed, index):
     return random.Random(f"plan-{analysis_seed}-{index}").getrandbits(64)
 
 
+_BUILD_TYPES = (ActionType.BUILD_CITY, ActionType.BUILD_SETTLEMENT, ActionType.BUILD_ROAD)
+_PLAY_TYPES = (
+    ActionType.PLAY_KNIGHT_CARD,
+    ActionType.PLAY_MONOPOLY,
+    ActionType.PLAY_YEAR_OF_PLENTY,
+    ActionType.PLAY_ROAD_BUILDING,
+)
+BUY_DRAWS = 4  # reseeded dev-card draws a buy is averaged over
+
+
+def _end_state(world, viewer):
+    """What a continuation leaves the viewer with: buildings and hand."""
+    state = world.state
+    buildings = tuple(sorted((k.value if hasattr(k, "value") else str(k), tuple(sorted(map(str, v))))
+                             for k, v in state.buildings_by_color[viewer].items()))
+    return buildings, tuple(get_player_freqdeck(state, viewer))
+
+
+def _score_candidate(world, viewer, a):
+    """(value, end state, steps) of ``a`` and the rest of the viewer's turn on
+    the sampled ``world``. A development-card buy is random, so it is the mean
+    over BUY_DRAWS reseeded draws from the (sampled) deck."""
+    if a.action_type == ActionType.BUY_DEVELOPMENT_CARD:
+        total = 0.0
+        for k in range(BUY_DRAWS):
+            w = world.copy()
+            random.Random(f"draw-{k}").shuffle(w.state.development_listdeck)
+            w.execute(a, validate_action=False)
+            continue_turn(w, viewer)
+            total += _value_fn(w, viewer)
+        return total / BUY_DRAWS, None, 1, []
+    w = world.copy()
+    w.execute(a, validate_action=False)
+    done = []
+    if _turn_goes_on(w, a):
+        done = continue_turn(w, viewer)
+    return _value_fn(w, viewer), _end_state(w, viewer), 1 + len(done), done
+
+
 def pick_candidates(game, viewer, played, rng, max_candidates=None):
     """The moves to compare. Each is scored by the value function after the
     move and the rest of the viewer's turn (``continue_turn``), so "trade, then
-    build a city" can beat moves that look better one ply ahead."""
+    build a city" can beat moves that look better one ply ahead.
+
+    The pool always holds: the played move, the best-scored move, ending the
+    turn, buying a development card, the best build of each kind and the best
+    play of each development card (in that priority when slots run short); the
+    rest is filled by score. Moves whose continuation ends in the same state
+    (buildings and hand) are one candidate (the shortest plan), and a bank/port
+    trade is only kept once per resource given unless a build, buy or play
+    follows it."""
     max_candidates = max_candidates or MAX_CANDIDATES
     actions = list(game.playable_actions)
     if len(actions) <= max_candidates:
@@ -217,20 +265,40 @@ def pick_candidates(game, viewer, played, rng, max_candidates=None):
         one_ply.append((_value_fn(w, viewer), a))
     one_ply.sort(key=lambda x: x[0], reverse=True)
     pool = [a for _, a in one_ply[:PREFILTER]]
+    always = (ActionType.MARITIME_TRADE, ActionType.END_TURN, ActionType.BUY_DEVELOPMENT_CARD) + _BUILD_TYPES + _PLAY_TYPES
     for a in actions:
-        if a not in pool and a.action_type in (ActionType.MARITIME_TRADE, ActionType.END_TURN):
+        if a not in pool and (a.action_type in always or a == played):
             pool.append(a)
-    scored = []
+    scored = []  # (value, action, end state, steps, pays off)
     for a in pool:
-        w = world.copy()
-        w.execute(a, validate_action=False)
-        if _turn_goes_on(w, a):
-            continue_turn(w, viewer)
-        scored.append((_value_fn(w, viewer), a))
+        value, end, steps, done = _score_candidate(world, viewer, a)
+        pays = any(x.action_type in _PLAN_PAYOFF for x in done)
+        scored.append((value, a, end, steps, pays))
     scored.sort(key=lambda x: x[0], reverse=True)
-    top = [a for _, a in scored[:max_candidates]]
-    if played not in top:
-        top.append(played)
+    kept, seen, gave = [], {}, set()  # seen: end state -> (steps, action) of the kept one
+    for value, a, end, steps, pays in scored:
+        if a != played and a.action_type == ActionType.MARITIME_TRADE and not pays:
+            if a.value[0] in gave:
+                continue
+            gave.add(a.value[0])
+        if end is not None and end in seen:
+            old_steps, old = seen[end]
+            if a != played and (old == played or old_steps <= steps):
+                continue  # same outcome as a kept move with a shorter plan (or the played one)
+            kept = [k for k in kept if k[1] != old]  # this one is the shorter plan / the played move
+        if end is not None:
+            seen[end] = (steps, a)
+        kept.append((value, a, end))
+    order = [a for _, a, _ in kept]
+    forced = [played, order[0]]
+    for t in (ActionType.END_TURN, ActionType.BUY_DEVELOPMENT_CARD):
+        forced += [a for a in order if a.action_type == t][:1]
+    for t in _BUILD_TYPES + _PLAY_TYPES:
+        forced += [a for a in order if a.action_type == t][:1]
+    top = []
+    for a in forced + order:
+        if a not in top and len(top) < max_candidates:
+            top.append(a)
     return top
 
 

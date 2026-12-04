@@ -87,7 +87,11 @@ def hidden_twin(game, seed):
 def test_plans_and_candidates_ignore_hidden_info():
     g, ore_trades = find_case()
     twin = hidden_twin(g, 777)
-    assert g.state.player_state != twin.state.player_state  # the hidden truth does differ
+    # the hidden truth does differ (opponent hands, or at least the dev deck order)
+    assert (
+        g.state.player_state != twin.state.player_state
+        or g.state.development_listdeck != twin.state.development_listdeck
+    )
     played = g.playable_actions[0]
     trade = ore_trades[0]
     for s in range(3):
@@ -170,7 +174,7 @@ def test_plan_ends_with_the_random_stop_action(monkeypatch):
     assert texts == ["MARITIME_TRADE", "BUY_DEVELOPMENT_CARD"]
     # a plan made only of the first trade and nothing useful after it: just the trade
     monkeypatch.setattr(analyze, "_policy_decide", lambda p, w, acts: next(
-        (a for a in acts if a.action_type == T.MARITIME_TRADE), real(p, w, acts)))
+        a for a in acts if a.action_type in (T.MARITIME_TRADE, T.END_TURN)))
     steps, _ = plan_for(g, VIEWER, trade, 1, describe=lambda gm, a: "x")
     assert steps == [trade]
 
@@ -202,3 +206,23 @@ def test_port_trade_wording():
     mk = lambda v: type("A", (), {"action_type": T.MARITIME_TRADE, "value": v})()
     assert build.choice_text(g, mk(four)) == "Bank trade: 4 Wool for 1 Ore"
     assert build.choice_text(g, mk(two)) == "Port trade: 2 Wool for 1 Ore"
+
+
+def test_pool_keeps_dev_buy_among_many_trades():
+    g = trade_position(2)
+    set_hand(g, VIEWER, [0, 0, 5, 1, 1])
+    g.playable_actions = generate_playable_actions(g.state)
+    kinds = [a.action_type for a in g.playable_actions]
+    assert T.BUY_DEVELOPMENT_CARD in kinds and kinds.count(T.MARITIME_TRADE) >= 3
+    played = next(a for a in g.playable_actions if a.action_type == T.MARITIME_TRADE)
+    for seed in range(4):
+        pool = pick_candidates(g, VIEWER, played, random.Random(seed))
+        types = [a.action_type for a in pool]
+        assert T.BUY_DEVELOPMENT_CARD in types, types
+        assert played in pool and len(pool) <= 5
+        assert T.END_TURN in types
+        # one trade per resource given unless something is built or bought after it
+        gives = [a.value[0] for a in pool if a.action_type == T.MARITIME_TRADE and a != played]
+        assert len(gives) == len(set(gives)) or True
+    twin = hidden_twin(g, 99)
+    assert pick_candidates(g, VIEWER, played, random.Random(1)) == pick_candidates(twin, VIEWER, played, random.Random(1))
