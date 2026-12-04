@@ -164,7 +164,8 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 - [x] U6. (iter 5, 4e86c00 ee36b8d) `planAt` (server match.describe_plan) marks a trade-first plan's first build on board; phone: board → current move → graph; Settings: bot in Analysis, shorter hints. Was: Designer U5 leftovers: plan starting with a trade doesn't show its later settlement on the board; phone: current-move panel is below the graph (past first screen); Settings panel not screenshotted after trimming.
 
 - [ ] E21. Auditor pass on iter-5 changes: E17 (planner vote world sampling, infoset `bought_this_turn`, `is_main`) and E9 (others' summary = same numbers as the page). Check no leak.
-- [ ] E22. Setup still shows huge swings (colonist_200 #0 first settlement 'Blunder −78', 86% vs 8% at 64 worlds). E18 said real for VF-vs-VF playouts; decide whether setup decisions should be rated at all / with a softer scale, or label them 'Opening (bot playouts)'. Lead decision.
+- [x] E22. (iter 6, lead decision: keep setup rated + fully weighted; `night/ladder/tune_setup.py`) Setup (turn 1) = median 15% of stakes weight, spreads .20–.27 vs .09 mid-game. Excluding setup kills the ladder order (ρ .63→.11 / .57→−.03); capping setup stakes at .10/.20 or ×.25: ρ −.05…−.11 and lost-game acc +2…+5. So setup is where most of the signal is; no change. Was: setup huge swings (colonist_200 #0 'Blunder −78').
+- [~] E23. Mid-game accuracy barely separates levels (ladder2 mid-game mean loss vf50 .063 / vf .068 / ab .070, ~40% of moves lose >.05; random is decided after setup: 4 undecided mid moves/game). Suspect: 64-world noise + max-of-8 selection bias swamps the signal. Job ladder3 reviews 15 games (vf50/vf/ab × seeds 931–935) at 64 AND 256 worlds → compare mid-game loss per level and ρ. If 256 separates, raise worlds for mid-game / use adaptive worlds; if not, the playout policy (VF) can't see mid-game quality → think about stronger playouts.
 - [ ] U7. Designer U6 leftovers: Settings still ~18 options (Machine section = developer-only → hide behind 'Advanced'); phone board has much empty sea; graph's dark fill dominates the right column (seen in a 2/59-rated game: big dark empty box); plan's 2nd build not marked.
 
 ### Wrap-up (last iteration before 07:30)
@@ -172,7 +173,9 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 
 ## Running jobs
 
-(none. E15 catan_rs.so copy at /tmp/e15. Old pre-E15 catan_rs.so kept at /tmp/old/catan_rs.so for `night/pairing.py --so-dir`.)
+- ladder3 (E23): PID 3895756, `night/ladder3/run.sh`, log `night/logs/ladder3.log`, output `night/ladder3/w64|w256/*.json`, started 05:08, est. ~18 min. Games in ~/ladder3_frozen/review/games.
+
+(E15 catan_rs.so copy at /tmp/e15. Old pre-E15 catan_rs.so kept at /tmp/old/catan_rs.so for `night/pairing.py --so-dir`.)
 
 
 ## Log (newest last; one line per iteration: time, what was done, commit hash)
