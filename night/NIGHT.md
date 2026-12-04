@@ -75,6 +75,7 @@ is not written here, the next iteration doesn't know it happened.
   Big jobs (hundreds of games, 256+ worlds) fit in 25 min now.
 - Shared working tree: a background job importing review/*.py breaks when an agent edits those files.
   Run long jobs from a frozen copy (`git archive <hash> review | tar -x -C ~/x` + copy *.so), as run.sh does.
+- `night/shot.sh` has NO dark-mode option (earlier note was wrong); it renders light.
 - Old accuracy in the new UI: 90.3 in a LOST game with 2 blunders + 5 mistakes (colonist_200). New formula fixes the scale.
 - App analysis cache files are versioned (`ENGINE_VERSION` in app/server/analysis.py, now 3): bump it after any change to estimates/bots, else stale analyses are reused.
 - Don't `pkill -f`/`pgrep -f` with a pattern that also appears in the same Bash command line: it kills/matches the own shell (exit 144). Kill by PID or use `[d]evtest`-style patterns.
@@ -175,15 +176,19 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 - [x] U9. (designer c635f6e b1e376f; U10 lead 5424752: header no longer 'Blue · Blue ended the turn') U8 leftovers: plan step numbers ~3–4 px on phone (unreadable; scale up or hide there); a later step on the played spot is hidden under the played mark; dark-mode cursor hairline ≈ grid lines.
 
 - [~] E27. (a done iter 8: VF that buys a dev card instead of a bank/port trade vs VF: **.628 ± .014**, 1200 games, `DEVTEST_MODE=trade` → 'Port trade → Buy dev' advice is real; explains part of AB's low mid-game score) Extend the E26 head-to-head to the next advice classes: (a) "Port/bank trade → Buy dev" (VF that buys dev before trading), (b) robber placement (VF vs VF-with-review-robber is too slow; instead: VF that always robs the leader's best hex), (c) 'Bank trade then build' plans (VF + 1-step trade look-ahead). ~1.2 s/game single core, 1200 games on 6 workers ≈ 4 min each. Record score ± se; a class whose bot loses = suspicious advice → investigate.
-- [ ] E28. AB mid-game paradox: AB wins .6 vs VF yet rates worst mid-game. Split AB's win edge: play AB in setup only (VF afterwards) and VF in setup + AB afterwards, 600 games each (AB is slow: time 2 games first, shrink to fit 25 min). If AB's edge is all setup, the mid-game ratings are consistent.
-- [ ] U11. Phone: on an opponent's move the current-move panel is a large empty block (title only) that pushes the accuracy tiles down; make it compact there.
+- [~] E28. (iter 9, `night/e28/abtest.py`, AB_MODE=setup|mid|full vs VF) setup-only AB: **.503 ± .014** (1200 games) → AB's setup gives NO edge; mid (420) + full (300) running, see Running jobs. If mid ≈ full > .5, the edge is mid-game and the review's mid-game ratings (AB worst) are biased by VF playouts → E29. AB mid-game paradox: AB wins .6 vs VF yet rates worst mid-game. Split AB's win edge: play AB in setup only (VF afterwards) and VF in setup + AB afterwards, 600 games each (AB is slow: time 2 games first, shrink to fit 25 min). If AB's edge is all setup, the mid-game ratings are consistent.
+- [x] U11. (designer 2997a6e + lead 3cfc6df) Non-decision moves = one compact line on phone; desktop keeps 150px min-height (compact there made the move list jump ~110px on every step). Phone: on an opponent's move the current-move panel is a large empty block (title only) that pushes the accuracy tiles down; make it compact there.
+
+- [ ] E29. Ground truth for the whole review: 'ReviewBot' = plays the review's best option (Rust, 64 worlds × 8 options, plans off) at main decisions, VF otherwise, vs VF, seats alternate. A whole-game review ≈ 10 s on 6 workers ⇒ ~60 core-s/game ⇒ ~100 games in ~17 min (time 2 games first). Score > .5 = advice helps on average; also log per-advice-class (dev buy, robber, build, trade) how often it differs from VF. Strongest possible check of goal 1.
+- [ ] E27b/c still open (robber advice; trade-then-build plans).
 
 ### Wrap-up (last iteration before 07:30)
 - [ ] W1. Morning summary at the top of this file for Roel (Dutch, short): what changed, numbers, what to look at, open questions.
 
 ## Running jobs
 
-- none. (E24 ladder finished 05:23; results under night/ladder3/e24_*, untracked like w64/w256.)
+- E28 `night/e28/run.sh` (PID 3959247, setsid group), log `night/e28/log.txt`; started 05:36, expected done ~06:00 (setup done, then mid 420 ≈12 min, full 300 ≈8 min, then 'DONE'). Record mid/full scores under E28.
+- (E24 ladder results under night/ladder3/e24_*, untracked like w64/w256.)
 
 (E15 catan_rs.so copy at /tmp/e15. Old pre-E15 catan_rs.so kept at /tmp/old/catan_rs.so for `night/pairing.py --so-dir`.)
 
@@ -202,3 +207,4 @@ keep `npm run build` + app tests passing. `web/` legacy page: leave alone.)
 
 - 05:07–05:30 — iter 7: E25 done (b495069); designer U8 (27268f7 079df35 c8e2e94); engineer E24 part 1 noisy playouts (10b6861); E24 ladder run started (results next iteration). Tests 52/16 pass.
 - 05:16–05:35 — iter 8: E24 negative (keep eps 0); E26 dev-card advice validated head-to-head .540±.014 (f8026d3); designer U9 (c635f6e b1e376f); U10 header dedupe (5424752); tune_setup importable (d69ca73). E27a trade→dev .628±.014. App tests 16 pass (no engine change → review tests not re-run).
+- 05:34–05:45 — iter 9: U11 compact non-decision panel (2997a6e, phone-only 3cfc6df); E28 started: AB setup-only vs VF .503±.014 (no setup edge); mid/full running. E29 (ReviewBot head-to-head) added. — see NIGHT.md commit
