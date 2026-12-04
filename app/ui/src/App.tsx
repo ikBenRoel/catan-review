@@ -1,15 +1,16 @@
-import { ChevronDown, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, Download, Pause, Play, Settings as Gear } from "lucide-react";
+import { ChevronDown, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Pause, Play, Settings as Gear } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, useLive } from "./api";
 import { Board } from "./components/Board";
 import { Library } from "./components/Library";
-import { Current, EvalBar, Graph, Moves, Strip, Summary, useRated } from "./components/Review";
+import { Die } from "./components/Die";
+import { Current, EvalBar, Graph, Moves, Players, Summary, useRated } from "./components/Review";
 import { Settings } from "./components/Settings";
-import { SWING, download, duration } from "./format";
+import { SWING, download, duration, name, pct, points, real } from "./format";
 import { stored, useMotion, usePrefs } from "./prefs";
 import { useCues, usePlayer, useStep } from "./replay";
 import { setVolume, unlock } from "./sound";
-import type { Color, GameSummary, Meta, Status, Target, View } from "./types";
+import type { Color, GameSummary, Label, Meta, Status, Target, View } from "./types";
 
 interface Place {
   game: string | null;
@@ -17,35 +18,42 @@ interface Place {
   cursor: number | null; // null: open on the first decision
 }
 
-/** One line on what the simulations are doing; a hairline shows how far. */
+/** One line on what the simulations are doing, with a small progress bar. */
 function EngineStatus({ view, status, online, complete, send }: { view: View; status: Status | null; online: boolean; complete: boolean; send(m: object): void }) {
-  if (!online) return <div className="engine muted">Offline</div>;
+  if (!online) return <span>The review server is offline. Start it with start-app.cmd.</span>;
   const here = status?.queue.find((q) => q.game === view.id && q.viewer === view.viewer);
   const analyse = () => send({ t: "analyse", game: view.id, viewer: view.viewer, first: true });
   if (!here)
-    return (
-      <div className="engine">
-        <span className="muted">{complete ? "Analysed" : "Not analysed"}</span>
-        {!complete && <button className="btn" onClick={analyse}>Analyse</button>}
-      </div>
+    return complete ? <span>Every decision is reviewed.</span> : (
+      <>
+        <span>This game isn't fully reviewed yet.</span>
+        <button className="hbtn small primary" onClick={analyse}>Review it</button>
+      </>
     );
   const running = status!.queue[0] === here;
   return (
-    <div className="engine">
+    <>
+      <span className="engine-bar"><i style={{ width: `${here.fraction * 100}%` }} /></span>
       <span className="num">
-        {status!.paused ? "Paused" : running ? "Analysing" : "Queued"} {Math.floor(here.fraction * 100)}%
-        <span className="muted">
-          {" "}{here.decisions[0]}/{here.decisions[1]}
-          {!status!.paused && running && here.secondsLeft ? ` · ${duration(here.secondsLeft)}` : ""}
-        </span>
+        {status!.paused ? "Paused" : running ? "Reviewing" : "Waiting"} · {here.decisions[0]} of {here.decisions[1]} decisions
+        {!status!.paused && running && here.secondsLeft ? ` · about ${duration(here.secondsLeft)} left` : ""}
       </span>
-      <button className="icon" onClick={() => send({ t: "pause", paused: !status!.paused })} aria-label={status!.paused ? "Resume analysis" : "Pause analysis"} title={status!.paused ? "Resume analysis" : "Pause analysis"}>
-        {status!.paused ? <Play /> : <Pause />}
-      </button>
-      {!running && <button className="btn" onClick={analyse}>First</button>}
-      <i className="hair" style={{ transform: `scaleX(${here.fraction})` }} />
-    </div>
+      <button className="hbtn small" onClick={() => send({ t: "pause", paused: !status!.paused })}>{status!.paused ? "Resume" : "Pause"}</button>
+      {!running && <button className="hbtn small" onClick={analyse}>Review this one first</button>}
+    </>
   );
+}
+
+/** The artifact's subtitle: who won and where you finished. */
+function subtitle(view: View) {
+  const mine = view.finalVP[view.viewer] ?? 0;
+  const vps = view.colors.map((c) => view.finalVP[c] ?? 0);
+  const place = 1 + vps.filter((v) => v > mine).length;
+  const tied = vps.filter((v) => v === mine).length > 1;
+  const race = view.vpsToWin ? ` First to ${view.vpsToWin} points.` : "";
+  if (!view.winner) return `Nobody won after ${view.turns} turns.${race}`;
+  if (view.winner === view.viewer) return `You won with ${mine} victory points after ${view.turns} turns.${race}`;
+  return `${name(view.winner)} won with ${view.finalVP[view.winner]} points after ${view.turns} turns. You finished ${tied ? "tied for " : ""}${["", "1st", "2nd", "3rd", "4th"][place]} with ${mine}.${race}`;
 }
 
 // #120 opens at action 120.
@@ -63,6 +71,7 @@ export default function App() {
   const [panel, setPanel] = useState<"library" | "settings" | null>(null);
   const [hover, setHover] = useState<Target>(null);
   const [showBest, setShowBest] = useState(true);
+  const [only, setOnly] = useState<Label | null>(null);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
 
   const ready = view !== null && view.id === place.game && (!place.viewer || view.viewer === place.viewer);
@@ -193,63 +202,95 @@ export default function App() {
 
   const rated = useRated(view ?? EMPTY, results, mainOnly);
   const setViewer = (c: string) => { player.stop(); setPlace((p) => ({ ...p, viewer: c as Color })); };
-  const seats = view ? view.colors.map((_, k) => k) : [];
-  const me = view ? view.colors.indexOf(view.viewer) : 0;
   const here = ready ? results.positions[cursor] : undefined;
   const entry = ready ? view.log[cursor - 1] : undefined;
 
+  const turnDice = ready && entry ? [...view.log.slice(0, cursor)].reverse().find((e) => e.turn === entry.turn && e.dice)?.dice : null;
+
   return (
-    <div className="app">
+    <div className="wrap">
       <header className="top">
-        <span className="brand">Catan Review</span>
-        <button className="gamepick" onClick={() => setPanel("library")} title="Games">
-          {view?.name ?? "Choose a game"}<ChevronDown />
-        </button>
-        {ready && <span className="muted num meta">{view.turns} turns · {view.log.length} actions</span>}
-        <span className="spacer" />
-        {ready && <EngineStatus view={view} status={live.status} online={live.online} complete={complete} send={live.send} />}
-        {view && (
-          <a className="icon" href={`api/games/${view.id}/file`} download title="Download the game file" aria-label="Download the game file"><Download /></a>
-        )}
-        {ready && <button className="btn" onClick={exportAnalysis} title="Download win chances and ratings so far">Export</button>}
-        <button className="icon" onClick={() => setPanel("settings")} title="Settings" aria-label="Settings"><Gear /></button>
+        <div>
+          <h1>Catan Game Review</h1>
+          <p>{ready ? subtitle(view) : "Loading the game…"}</p>
+        </div>
+        <div className="views">
+          <div className="pick">Game
+            <button onClick={() => setPanel("library")} title="Choose or add a game"><span>{view?.name ?? "Choose a game"}</span><ChevronDown /></button>
+          </div>
+          {ready && (
+            <details className="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
+              <summary className="hbtn" title="Download the game or the review">Export</summary>
+              <div className="pop">
+                <a href={`api/games/${view.id}/file`} download><span>Game file (.json)</span><small>The game itself, to add elsewhere</small></a>
+                <button onClick={exportAnalysis}><span>Review so far (.json)</span><small>Win chances and ratings computed until now</small></button>
+              </div>
+            </details>
+          )}
+          <button className="hbtn icon" onClick={() => setPanel("settings")} title="Settings" aria-label="Settings"><Gear /></button>
+        </div>
       </header>
+      {ready && (
+        <div className="demo-note">
+          <span>You play {name(view.viewer)}.</span>
+          <EngineStatus view={view} status={live.status} online={live.online} complete={complete} send={live.send} />
+        </div>
+      )}
 
       {ready ? (
         <main className="desk">
+          <EvalBar p={here?.p} viewer={view.viewer} />
           <div className="stage">
-            <div className="opps">
-              {seats.filter((s) => s !== me).map((s) => <Strip key={s} view={view} cursor={cursor} seat={s} rolling={step.rolling ? step.impact : 0} />)}
-            </div>
-            <div className="table">
-              <EvalBar p={here?.p} viewer={view.viewer} />
-              <EvalBar p={here?.p} viewer={view.viewer} flat />
+            <div className="boardbox">
               <Board view={view} cursor={cursor} moment={moment} showBest={showBest} hover={hover} />
+              {turnDice && (
+                <div className="dice" aria-label={`Rolled ${turnDice[0] + turnDice[1]}`}>
+                  <Die value={turnDice[0]} size={26} rolling={step.rolling ? step.impact : 0} />
+                  <Die value={turnDice[1]} size={26} rolling={step.rolling ? step.impact : 0} />
+                  <span className="num">{turnDice[0] + turnDice[1]}</span>
+                </div>
+              )}
+              <div className="lastmove">
+                {entry ? <span><b>{name(view.colors[entry.by], view.viewer)}</b> {entry.text.replace(/^(You|Red|Blue|White|Orange) /, "")}</span> : <span>Board before the first placement</span>}
+                {real(here) && <span className="chg num">{points(here!.d!)}</span>}
+              </div>
             </div>
-            <Strip view={view} cursor={cursor} seat={me} rolling={step.rolling ? step.impact : 0} />
-          </div>
-          <aside className="side">
-            <Summary view={view} rated={rated} others={results.others} setViewer={setViewer} />
+            <nav className="controls">
+              <button className="ic" onClick={() => manual(0)} aria-label="Start" title="Start (Home)"><ChevronFirst /></button>
+              <button className="ic" onClick={() => manual(cursor - 1)} aria-label="Previous action" title="Previous action (←)"><ChevronLeft /></button>
+              <button className="ic" onClick={toggle} aria-label={player.playing ? "Pause" : "Play"} title="Play (Space)">{player.playing ? <Pause /> : <Play />}</button>
+              <button className="ic" onClick={() => manual(cursor + 1)} aria-label="Next action" title="Next action (→)"><ChevronRight /></button>
+              <button className="ic" onClick={() => manual(N)} aria-label="End" title="End of the game (End)"><ChevronLast /></button>
+              <button onClick={() => jump(-1)} title="Previous decision (↑)">Previous<span className="long">&nbsp;decision</span></button>
+              <button className="primary" onClick={() => jump(1)} title="Next decision (↓)">Next<span className="long">&nbsp;decision</span></button>
+              <span className="pos num">{cursor === 0 ? "Start" : `Action ${cursor} of ${N} · turn ${entry!.turn}`}{here ? ` · ${pct(here.p)}` : ""}</span>
+            </nav>
             <Graph view={view} cursor={cursor} results={results} rated={rated} go={manual} />
+            <Players view={view} cursor={cursor} />
+          </div>
+          <aside className="panel">
+            <Summary view={view} rated={rated} others={results.others} setViewer={setViewer} only={only} setOnly={(l) => { setOnly(l); if (l) setPrefs({ moves: "mine" }); }} />
             <Current view={view} cursor={cursor} results={results} moment={moment} isDecision={counted}
               showBest={showBest} setShowBest={setShowBest} onHover={setHover}
               more={() => live.send({ t: "deepen", game: view.id, viewer: view.viewer, i: cursor - 1 })} />
             <Moves view={view} cursor={cursor} results={results} rated={rated} threshold={SWING}
-              filter={prefs.moves} setFilter={(moves) => setPrefs({ moves })} go={manual} />
-            <nav className="controls">
-              <button className="icon" onClick={() => manual(0)} aria-label="Start" title="Start (Home)"><ChevronFirst /></button>
-              <button className="icon" onClick={() => jump(-1)} aria-label="Previous decision" title="Previous decision (Up)"><ChevronsUp /></button>
-              <button className="icon" onClick={() => manual(cursor - 1)} aria-label="Back" title="Back (Left)"><ChevronLeft /></button>
-              <button className="icon play" onClick={toggle} aria-label={player.playing ? "Pause" : "Play"} title="Play (Space)">{player.playing ? <Pause /> : <Play />}</button>
-              <button className="icon" onClick={() => manual(cursor + 1)} aria-label="Forward" title="Forward (Right)"><ChevronRight /></button>
-              <button className="icon" onClick={() => jump(1)} aria-label="Next decision" title="Next decision (Down)"><ChevronsDown /></button>
-              <button className="icon" onClick={() => manual(N)} aria-label="End" title="End (End)"><ChevronLast /></button>
-              <span className="pos num muted">{entry ? `T${entry.turn}` : "T0"} · {cursor}/{N}</span>
-            </nav>
+              filter={prefs.moves} setFilter={(moves) => setPrefs({ moves })} only={only} setOnly={setOnly} go={manual} />
+            <div className="box">
+              <details className="how">
+                <summary>How the review works</summary>
+                <p>At each of your decisions the engine plays the game out many times from that moment, once for every option worth considering. The option that wins most often is marked as best.</p>
+                <ul>
+                  <li><strong>Only what you could see.</strong> Your hand, the board, how many cards each player held, and the bank. Opponents' hidden cards, the development deck and all future dice are drawn again in every simulation, so a move is never judged on information you didn't have.</li>
+                  <li><strong>Luck isn't a mistake.</strong> Every option is played in the same simulated worlds with the same dice, and a move is only called an inaccuracy or worse when the gap is bigger than the noise.</li>
+                  <li><strong>Decided</strong> means the game was already out of reach (or already won) at that point.</li>
+                  <li>The line under the board is your chance to win after every action, with every player played by the bot{meta ? ` (${meta.bots.find((b) => b.id === meta.settings.bot)?.name ?? meta.settings.bot} suggests a move at each decision)` : ""}.</li>
+                </ul>
+              </details>
+            </div>
           </aside>
         </main>
       ) : (
-        <main className="empty"><p className="muted">{games.length || !meta ? "Loading the game" : "No games yet. Add one under the game menu."}</p></main>
+        <p className="loading">{games.length || !meta ? "Loading the review…" : "No games yet. Add one under Game."}</p>
       )}
 
       {panel === "library" && (
@@ -264,7 +305,7 @@ export default function App() {
       {notice && (
         <div className={notice.bad ? "toast bad" : "toast"} role="status">
           {notice.text}
-          {notice.bad && <button className="btn" onClick={() => setNotice(null)}>Close</button>}
+          {notice.bad && <button className="hbtn small" onClick={() => setNotice(null)}>Close</button>}
         </div>
       )}
     </div>

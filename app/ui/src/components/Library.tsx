@@ -59,29 +59,30 @@ export function Library({ games, current, open, changed, onClose }: Props) {
         onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) add(f); }}
       >
         <Upload />
-        <span><b>Add a game</b><small className="muted">Drop a game file or review file here, or choose one</small></span>
+        <strong>Choose a file or drop it here</strong>
+        <span>A game file or a review file. It is checked by replaying every action.</span>
       </button>
       <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) add(f); e.target.value = ""; }} />
-      {message && <p className={message.bad ? "error" : "muted"}>{message.text}</p>}
+      {message && <p className={message.bad ? "msg err" : "msg"}>{message.text}</p>}
       <input type="search" placeholder="Search" aria-label="Search games" value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="games">
         {shown.map((g) => (
           <div key={g.id} className="game" aria-current={g.id === current || undefined}>
             <button onClick={() => open(g.id)}>
               <span className="title">{g.name}</span>
-              <span className="muted sub">{SOURCE[g.source]} · {g.mode === "1v1" ? "1 vs 1" : `${g.colors.length} players`} · {g.turns} turns</span>
+              <span className="sub">{SOURCE[g.source]} · {g.mode === "1v1" ? "1 vs 1" : `${g.colors.length} players`} · {g.turns} turns</span>
               <span className="result num">
                 {g.colors.map((c) => (
                   <span key={c} className={c === g.winner ? "won" : "muted"} title={`${name(c)}${c === g.winner ? " won" : ""}`}>
-                    <i className="dot" style={{ background: PLAYER[c] }} />{g.finalVP[c]}
+                    <i className="dot sm" style={{ background: PLAYER[c] }} />{g.finalVP[c]}
                   </span>
                 ))}
               </span>
             </button>
-            {g.source === "upload" && <button className="icon" onClick={() => remove(g)} aria-label={`Remove ${g.name}`}><Trash2 /></button>}
+            {g.source === "upload" && <button className="del" onClick={() => remove(g)} aria-label={`Remove ${g.name}`}><Trash2 /></button>}
           </div>
         ))}
-        {!shown.length && <p className="muted empty">No games match.</p>}
+        {!shown.length && <p className="muted">No games match.</p>}
       </div>
     </Dialog>
   );

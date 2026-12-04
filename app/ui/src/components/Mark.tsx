@@ -8,7 +8,7 @@ const CHECK = "M-4.6 0.2 -1.5 3.3 4.6-2.9";
 export function Mark({ label, x = 0, y = 0, r = 8 }: { label: Label; x?: number; y?: number; r?: number }) {
   const k = r / 8;
   return (
-    <g transform={`translate(${x} ${y}) scale(${k})`} className="mark" aria-label={label}>
+    <g transform={`translate(${x} ${y}) scale(${k})`} className="b-mark" aria-label={label}>
       <circle r="8" fill={`var(--${label})`} />
       {label === "Best" && <path d={STAR} fill="#fff" />}
       {label === "Good" && <path d={CHECK} fill="none" stroke="#fff" strokeWidth="2.2" />}
@@ -24,4 +24,11 @@ export function MarkIcon({ label, size = 16 }: { label: Label; size?: number }) 
       <Mark label={label} />
     </svg>
   );
+}
+
+const SYMBOL: Record<Label, string> = { Best: "★", Good: "✓", Inaccuracy: "?!", Mistake: "?", Blunder: "??", Decided: "–" };
+
+/** The artifact's round rating mark, as HTML. */
+export function Disc({ label, small }: { label: Label; small?: boolean }) {
+  return <span className={small ? `mark sm ${label}` : `mark ${label}`} title={label}>{SYMBOL[label]}</span>;
 }

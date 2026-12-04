@@ -1,18 +1,8 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Results, SeatSummary } from "../api";
 import { LABELS, PLAYER, RES, RESOURCES, name, pct, points, real, step, swing } from "../format";
 import type { Label, Moment, Target, View } from "../types";
-import { Die } from "./Die";
-import { Mark, MarkIcon } from "./Mark";
-
-const WORD: Record<Label, string> = {
-  Best: "Best",
-  Good: "Good",
-  Inaccuracy: "Inaccuracy",
-  Mistake: "Mistake",
-  Blunder: "Blunder",
-  Decided: "Decided",
-};
+import { Disc, Mark } from "./Mark";
 
 /** The rated decisions of the viewer, in order. */
 export function useRated(view: View, results: Results, mainOnly: boolean) {
@@ -27,18 +17,23 @@ export function useRated(view: View, results: Results, mainOnly: boolean) {
     const accuracy = weight > 0 ? scored.reduce((s, x) => s + x.m!.accuracy! * x.m!.stakes!, 0) / weight : null;
     const counts = Object.fromEntries(LABELS.map((l) => [l, list.filter((x) => x.m?.label === l).length])) as Record<Label, number>;
     const done = list.filter((x) => x.m).length;
-    return { list, accuracy, counts, done, total: list.length };
+    const decided = list.filter((x) => x.m?.label === "Decided").length;
+    return { list, accuracy, counts, done, decided, total: list.length };
   }, [view, results.moments, mainOnly]);
 }
 export type Rated = ReturnType<typeof useRated>;
 
-/** chess.com's eval bar: the viewer's chance to win, from the bottom. */
-export function EvalBar({ p, viewer, flat }: { p: number | undefined; viewer: string; flat?: boolean }) {
-  const v = p ?? 0.5;
+const KIND: Record<string, string> = { trade: "Trade", robber: "Robber", build: "Building", dev: "Development card", turn: "Turn" };
+const kindName = (k: string) => KIND[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
+
+/** The viewer's chance to win, filling from the bottom. */
+export function EvalBar({ p, viewer }: { p: number | undefined; viewer: string }) {
   return (
-    <div className={flat ? "evalbar flat" : "evalbar"} title={p === undefined ? "Not simulated yet" : `${name(viewer)}: ${pct(v)} estimated chance to win`}>
-      <i style={{ [flat ? "width" : "height"]: `${v * 100}%`, background: p === undefined ? "var(--line)" : undefined }} />
-      <b className={v >= 0.5 ? "low" : "high"}>{p === undefined ? "" : Math.round(v * 100)}</b>
+    <div className="evalbar-wrap">
+      <div className="evalbar" title={p === undefined ? "Not simulated yet" : `${name(viewer)}: ${pct(p)} estimated chance to win`}>
+        <div className="you" style={{ height: `${(p ?? 0) * 100}%` }} />
+        <div className="v num">{p === undefined ? "" : pct(p)}</div>
+      </div>
     </div>
   );
 }
@@ -46,25 +41,23 @@ export function EvalBar({ p, viewer, flat }: { p: number | undefined; viewer: st
 /** The viewer's win chance over the whole game, with the rated mistakes on it. */
 export function Graph({ view, cursor, results, rated, go }: { view: View; cursor: number; results: Results; rated: Rated; go(i: number): void }) {
   const N = view.log.length;
-  const W = 400;
-  const H = 100;
+  const W = 1000;
+  const H = 150;
   const xs = (i: number) => (i / Math.max(1, N)) * W;
-  // 1 unit inset, so a line at 0% or 100% stays visible.
-  const ys = (p: number) => H - 1 - Math.max(0, Math.min(1, p)) * (H - 2);
-  const { line, spread, range } = useMemo(() => {
+  const ys = (p: number) => 4 + (1 - Math.max(0, Math.min(1, p))) * (H - 8);
+  const { line, area, band, start, end } = useMemo(() => {
     const pts: [number, number, number][] = [];
     for (let i = 0; i <= N; i++) {
       const q = results.positions[i];
       if (q) pts.push([xs(i), q.p, q.se]);
     }
-    if (!pts.length) return { line: "", spread: "", range: 1 };
+    if (!pts.length) return { line: "", area: "", band: "", start: undefined, end: undefined };
     const xy = (x: number, p: number) => `${x.toFixed(1)},${ys(p).toFixed(1)}`;
-    const line = pts.map(([x, p]) => xy(x, p)).join(" L");
+    const line = "M" + pts.map(([x, p]) => xy(x, p)).join(" L");
+    const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${H} L${pts[0][0].toFixed(1)},${H} Z`;
     const up = pts.map(([x, p, se]) => xy(x, p + 2 * se)).join(" L");
     const down = [...pts].reverse().map(([x, p, se]) => xy(x, p - 2 * se)).join(" L");
-    // Height follows how far the game moved after the start (every game starts near even).
-    const ps = pts.slice(1).map(([, p]) => p);
-    return { line, spread: `M${up} L${down} Z`, range: ps.length ? Math.max(...ps) - Math.min(...ps) : 1 };
+    return { line, area, band: `M${up} L${down} Z`, start: results.positions[0]?.p, end: results.positions[N]?.p };
   }, [results.positions, N]);
   const svg = useRef<SVGSVGElement>(null);
   const scrub = (e: PointerEvent<SVGSVGElement>) => {
@@ -72,7 +65,6 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
     const r = svg.current!.getBoundingClientRect();
     go(Math.round(((e.clientX - r.left) / r.width) * N));
   };
-  // Every tenth turn, for orientation only.
   const ticks = useMemo(() => {
     const out: { i: number; t: number }[] = [];
     view.log.forEach((e, i) => {
@@ -82,82 +74,89 @@ export function Graph({ view, cursor, results, rated, go }: { view: View; cursor
   }, [view]);
   return (
     <div className="graph">
-      {/* The axis is always 0-100%; a flat game just gets a shorter plot. */}
-      <div className="g-plot" style={{ height: Math.round(76 + 56 * Math.min(1, range / 0.5)) }}>
-        <span className="g-y y100 num">100</span>
-        <span className="g-y y50 num">50</span>
-        <span className="g-y y0 num">0</span>
+      <h3>
+        <span>Your chance to win, action by action</span>
+        <span className="num">{start !== undefined ? `start ${pct(start)}` : "not simulated yet"}{end !== undefined ? ` · end ${pct(end)}` : ""}</span>
+      </h3>
+      <div className="g-plot">
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onPointerDown={scrub} onPointerMove={scrub}>
-          <line x1="0" x2={W} y1={ys(1)} y2={ys(1)} className="g-grid" />
-          <line x1="0" x2={W} y1={ys(0)} y2={ys(0)} className="g-base" />
-          {spread && <path d={spread} className="g-band" />}
-          <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
-          {ticks.map((t) => <line key={t.i} x1={xs(t.i)} x2={xs(t.i)} y1="0" y2={H} className="g-grid" />)}
-          {line && <path d={`M${line}`} className="g-line" />}
+          {[0, 0.25, 0.75, 1].map((g) => <line key={g} x1="0" x2={W} y1={ys(g)} y2={ys(g)} className="g-grid" />)}
+          <line x1="0" x2={W} y1={ys(0.5)} y2={ys(0.5)} className="g-mid" />
+          {band && <path d={band} className="g-band" />}
+          {area && <path d={area} className="g-area" />}
+          {line && <path d={line} className="g-line" />}
           <line x1={xs(cursor)} x2={xs(cursor)} y1="0" y2={H} className="g-cursor" />
         </svg>
         <div className="g-marks">
           {rated.list.map(({ d, m }) =>
             m && (m.label === "Mistake" || m.label === "Blunder" || m.label === "Inaccuracy") ? (
-              <button key={d.i} style={{ left: `${(xs(d.i + 1) / W) * 100}%`, top: `${(1 - (results.positions[d.i + 1]?.p ?? 0.5)) * 100}%` }}
+              <button key={d.i} style={{ left: `${(xs(d.i + 1) / W) * 100}%`, top: `${(ys(results.positions[d.i + 1]?.p ?? 0.5) / H) * 100}%` }}
                 onClick={() => go(d.i + 1)} aria-label={`${m.label}, turn ${d.turn}`} title={`${m.label}, turn ${d.turn}`} className={`g-dot l-${m.label}`} />
             ) : null,
-          )}
-          {results.positions[cursor] && (
-            <i className="g-now" style={{ left: `${(xs(cursor) / W) * 100}%`, top: `${(1 - Math.max(0, Math.min(1, results.positions[cursor].p))) * 100}%` }} />
           )}
         </div>
       </div>
       <div className="g-axis num">
-        {ticks.map((t) => <span key={t.i} style={{ left: `${(xs(t.i) / W) * 100}%` }}>{t.t}</span>)}
+        {ticks.map((t) => <span key={t.i} style={{ left: `${(xs(t.i) / W) * 100}%` }}>T{t.t}</span>)}
       </div>
     </div>
   );
 }
 
-/** Another seat's accuracy, from its own (background) analysis. */
-function Other({ s }: { s?: SeatSummary }) {
-  if (!s || s.accuracy === null) return <em>{s && (s.analysed ?? s.done) ? "Analysing" : "Not analysed yet"}</em>;
-  return <b className="num">{s.accuracy.toFixed(1)}{s.done < s.total ? <small> {Math.round((100 * s.done) / s.total)}%</small> : null}</b>;
-}
-
-/** Accuracy and the count of each rating, for the seat under review. */
-export function Summary({ view, rated, others, setViewer }: { view: View; rated: Rated; others: Record<string, SeatSummary>; setViewer(c: string): void }) {
+/** Accuracy and the count of each rating; a count filters the decision list. */
+export function Summary({ view, rated, others, setViewer, only, setOnly }: {
+  view: View; rated: Rated; others: Record<string, SeatSummary>; setViewer(c: string): void;
+  only: Label | null; setOnly(l: Label | null): void;
+}) {
+  const scored = rated.done - rated.decided;
   return (
-    <section className="summary">
-      <div className="seats">
-        {view.colors.map((c) => {
-          const me = c === view.viewer;
-          return (
-            <button key={c} className={me ? "seat on" : "seat"} onClick={() => setViewer(c)} title={me ? "Accuracy, weighted by how much each decision mattered" : `Analyse from ${name(c)}'s seat`}>
-              <i className="sq" style={{ background: PLAYER[c] }} />
-              <span>{name(c)}{c === view.winner ? <small> won</small> : null}</span>
-              {me ? <b className="num">{rated.accuracy === null ? "–" : rated.accuracy.toFixed(1)}</b> : <Other s={others[c]} />}
-            </button>
-          );
-        })}
+    <div className="box summary">
+      <div className="acc-row">
+        <div className="acc num">{rated.accuracy === null ? "–" : rated.accuracy.toFixed(1)}</div>
+        <div>
+          <strong>Accuracy</strong>
+          <small>
+            {rated.done < rated.total ? `${rated.done} of ${rated.total} decisions rated so far` : `${scored} decisions scored`}
+            {rated.decided ? `, ${rated.decided} after the game was decided` : ""}
+          </small>
+        </div>
       </div>
       <div className="counts">
         {LABELS.map((l) => (
-          <span key={l} title={l}>
-            <MarkIcon label={l} size={18} />
-            <b className="num">{rated.counts[l]}</b>
-          </span>
+          <button key={l} className="count" aria-pressed={only === l} onClick={() => setOnly(only === l ? null : l)}>
+            <b className={`t-${l} num`}>{rated.counts[l]}</b>
+            <span>{l}</span>
+          </button>
         ))}
-        <span className="muted num right">{rated.done < rated.total ? `${rated.done}/${rated.total} rated` : `${rated.total} decisions`}</span>
       </div>
-    </section>
+      {view.colors.length > 1 && (
+        <div className="seats">
+          Review from
+          {view.colors.map((c) => {
+            const s = others[c];
+            const acc = c === view.viewer ? rated.accuracy : s?.accuracy;
+            return (
+              <button key={c} className="chip" aria-pressed={c === view.viewer} onClick={() => setViewer(c)}
+                title={c === view.viewer ? "The seat under review" : `Review from ${name(c)}'s seat`}>
+                <span className="dot sm" style={{ background: PLAYER[c], marginRight: 6, verticalAlign: -1 }} />
+                {name(c)}{acc != null ? ` · ${acc.toFixed(1)}` : ""}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
-/** How the game ended: the winner and the final score, winner first. */
+/** How the game ended. */
 function Result({ view }: { view: View }) {
   if (!view.winner) return null;
   const order = [view.winner, ...view.colors.filter((c) => c !== view.winner)];
   return (
     <div className="result-line">
-      <i className="sq" style={{ background: PLAYER[view.winner] }} />
-      <b>{name(view.winner, view.viewer) === "You" ? "You won" : `${name(view.winner)} won`}</b>
+      <span className="dot" style={{ background: PLAYER[view.winner] }} />
+      {view.winner === view.viewer ? "You won" : `${name(view.winner)} won`}
       <span className="num">{order.map((c) => view.finalVP[c] ?? "–").join("–")}</span>
     </div>
   );
@@ -171,185 +170,219 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
   const [all, setAll] = useState(false);
   const entry = view.log[cursor - 1];
   const here = results.positions[cursor];
-  if (!entry) return <section className="current line"><p className="muted">Start of the game</p></section>;
+  const next = view.decisions.find((d) => d.i + 1 > cursor);
 
-  if (!isDecision || !moment) {
+  if (!entry || !isDecision || !moment) {
     return (
-      <section className={isDecision ? "current" : "current line"}>
-        <div className="c-head">
-          <i className="sq" style={{ background: PLAYER[view.colors[entry.by]] }} />
-          <span className="c-text">{entry.text}</span>
-          {real(here) && <b className={here!.d! > 0 ? "num up" : "num down"}>{points(here!.d!)}</b>}
-        </div>
-        {isDecision && <p className="muted">Not rated yet</p>}
+      <div className="box moment">
+        <h2 className="small">{!entry ? "Start of the game" : isDecision ? "Not rated yet" : "No decision of yours here"}</h2>
+        <p className="sub">
+          {entry && isDecision
+            ? "The engine is still simulating this decision."
+            : `Step through the game, or jump to ${next ? `your next decision on turn ${next.turn}` : "a decision in the list"}.`}
+        </p>
+        {entry && (
+          <div className="cmp">
+            <div className="row">
+              <span className="k">{name(view.colors[entry.by], view.viewer)}</span>
+              <span>{entry.text}</span>
+              {real(here) ? <span className={here!.d! > 0 ? "w num up" : "w num down"}>{points(here!.d!)}</span> : <span />}
+            </div>
+          </div>
+        )}
         {cursor === view.log.length && <Result view={view} />}
-      </section>
+      </div>
     );
   }
 
   const options = [...moment.options].sort((a, b) => b.win - a.win);
-  const top = options[0];
   const played = moment.options.find((o) => o.played);
   // Old saved analyses carry no `clear`: they always showed the best move.
   const clear = moment.clear !== false;
   const best = clear ? moment.options.find((o) => o.best && !o.played) : undefined;
-  // The plan's first step is the best option itself: show only what follows.
   const then = best?.plan?.slice(1) ?? [];
-  const short = options.filter((o, k) => k < 3 || o.played);
-  // Folding away a single row saves nothing.
+  const short = options.filter((o, k) => k < 4 || o.played);
   const foldable = options.length > short.length + 1;
   const rows = all || !foldable ? options : short;
   const advice = moment.advice;
+  const lost = Math.round(moment.loss * 100);
+
+  let why: string;
+  if (moment.label === "Decided") why = (played?.win ?? 0) > 0.98 ? "You were winning in every simulation, whatever you chose here." : "No option won in any simulation from here, so this move isn't scored.";
+  else if (!best && played && options[0] === played) why = "You chose the option with the highest estimated chance to win, based on what you could see at that moment.";
+  else if (!clear) why = moment.label === "Good" || moment.label === "Best" ? "No option is clearly better: the gap is within the noise of the simulations." : "Behind the top option, but the gap is within the noise of the simulations.";
+  else if (moment.label === "Good") why = `The best option was played out the same way. The gap of ${lost} points is small, so your move counts as good.`;
+  else why = `Every option was played out in the same simulated worlds. Your move gave up about ${lost} points of win chance.`;
+
   return (
-    <section className="current">
-      <div className="c-head">
-        <MarkIcon label={moment.label} size={24} />
-        <b className={`c-label t-${moment.label}`}>{WORD[moment.label]}</b>
-        {clear && moment.label !== "Decided" && moment.loss > 0.0005 && <b className="num down">{points(-moment.loss)}</b>}
-        <span className="spacer" />
-        {best && (best.target || best.planAt) && (
-          <button className={showBest ? "tog on" : "tog"} onClick={() => setShowBest(!showBest)} aria-pressed={showBest}>Best on board</button>
+    <div className="box moment">
+      <h2><Disc label={moment.label} /><span className={`t-${moment.label}`}>{moment.label}</span></h2>
+      <div className="sub">Turn {entry.turn} · {kindName(entry.kind)}{moment.n ? ` · ${moment.n} worlds` : ""}</div>
+      <div className="cmp">
+        <div className="row" onPointerEnter={() => onHover(played?.target ?? null)} onPointerLeave={() => onHover(null)}>
+          <span className="k">You</span><span>{played?.text ?? entry.text}</span><span className="w num">{played ? pct(played.win) : ""}</span>
+        </div>
+        {best && (
+          <div className="row" onPointerEnter={() => onHover(best.target ?? best.planAt ?? null)} onPointerLeave={() => onHover(null)}>
+            <span className="k t-Best">Best</span><span>{best.text}</span><span className="w num t-Best">{pct(best.win)}</span>
+            {then.length > 0 && <span className="then">then {then.map(step).join(" · ")}</span>}
+          </div>
         )}
       </div>
-      {!clear && moment.label !== "Decided" && (
-        <p className="c-note muted">
-          {moment.label === "Good" || moment.label === "Best" ? "No clearly better move" : "Behind the top option, but within the noise"}
-        </p>
-      )}
-      <table className="opts">
-        <tbody>
-          {rows.map((o, k) => (
-            <Fragment key={k}>
-              <tr className={o.played ? "played" : undefined} onPointerEnter={() => onHover(o.target ?? o.planAt ?? null)} onPointerLeave={() => onHover(null)}
-                title={o === best ? "Highest estimated chance to win" : undefined}>
-                <td className="o-mark">{o.played ? <MarkIcon label={moment.label} size={18} /> : o === best ? <MarkIcon label="Best" size={18} /> : null}</td>
-                <td className="o-text">
-                  {o.text}
-                  {o.suggested && <small className="bot" title={`${advice?.bot ?? "The bot"} suggests this`}>bot</small>}
-                </td>
-                <td className="num o-win">{pct(o.win)}</td>
-                <td className="num o-d muted">{o === top ? "" : points(o.win - top.win)}</td>
-              </tr>
-              {o === best && then.length > 0 && (
-                <tr className="o-then" onPointerEnter={() => onHover(o.planAt ?? o.target)} onPointerLeave={() => onHover(null)}>
-                  <td />
-                  <td colSpan={3}><span className="muted">then</span> {then.map(step).join(" · ")}</td>
-                </tr>
-              )}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
-      <div className="c-foot muted">
-        <span className="num">{moment.n ? `${moment.n} worlds` : ""}</span>
-        {foldable && <button className="link" onClick={() => setAll(!all)}>{all ? "Top 3" : `All ${options.length} options`}</button>}
-        {advice?.reason && <span className="c-why" title={advice.reason}>{advice.bot}: {advice.reason}</span>}
+      <p className="why">{why}</p>
+      <div className="alts">
+        <h3>Options compared</h3>
+        {rows.map((o, k) => (
+          <div key={k} className={o.played ? "alt played" : "alt"} onPointerEnter={() => onHover(o.target ?? o.planAt ?? null)} onPointerLeave={() => onHover(null)}>
+            <div className="lbl">
+              <i style={{ width: `${Math.max(2, o.win * 100)}%` }} />
+              <span>{o.text}{o.played ? " · your move" : ""}{o.suggested && <small className="bot" title={`${advice?.bot ?? "The bot"} suggests this`}>bot</small>}</span>
+            </div>
+            <span className="p num">{pct(o.win)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="m-foot">
+        {foldable && <button className="link" onClick={() => setAll(!all)}>{all ? "Fewer options" : `All ${options.length} options`}</button>}
+        {best && (best.target || best.planAt) && (
+          <button className="chip" aria-pressed={showBest} onClick={() => setShowBest(!showBest)}>Best move on the board</button>
+        )}
         <span className="spacer" />
-        {moment.done && <button className="link" onClick={more}>More worlds</button>}
+        {moment.done && <button className="link" onClick={more}>Simulate more worlds</button>}
+        {advice?.reason && <span className="reason">{advice.bot}: {advice.reason}</span>}
       </div>
       {cursor === view.log.length && <Result view={view} />}
-    </section>
+    </div>
   );
 }
 
 export type MoveFilter = "all" | "mine" | "errors";
 const ERRORS = new Set<Label>(["Inaccuracy", "Mistake", "Blunder"]);
 
-/** Every action, grouped by turn. The viewer's rated decisions carry their mark
- *  and what they cost; other rows show swings of the line. */
-export function Moves({ view, cursor, results, rated, threshold, filter, setFilter, go }: {
-  view: View; cursor: number; results: Results; rated: Rated; threshold: number;
-  filter: MoveFilter; setFilter(f: MoveFilter): void; go(i: number): void;
-}) {
-  const moments = useMemo(() => new Map(rated.list.filter((x) => x.m).map((x) => [x.d.i, x.m!])), [rated]);
-  const rows = useMemo(() => {
-    if (filter === "all") return view.log.map((_, k) => k);
-    if (filter === "mine") return rated.list.map((x) => x.d.i);
-    return rated.list.filter((x) => x.m && ERRORS.has(x.m.label)).map((x) => x.d.i);
-  }, [filter, view, rated]);
-  const errors = useMemo(() => rated.list.filter((x) => x.m && ERRORS.has(x.m.label)).length, [rated]);
-  const box = useRef<HTMLDivElement>(null);
+/** Scrolls only the list itself, never the page. */
+function useKeepInView(box: React.RefObject<HTMLDivElement | null>, deps: unknown[]) {
   useEffect(() => {
-    const row = box.current?.querySelector<HTMLElement>("[aria-current]");
-    if (!row || !box.current) return;
-    const b = box.current.getBoundingClientRect();
-    const r = row.getBoundingClientRect();
-    // Whole rows only: round to the row height so none is cut at the top.
-    if (r.top < b.top || r.bottom > b.bottom) box.current.scrollTop = Math.round((box.current.scrollTop + r.top - b.top - b.height / 3) / r.height) * r.height;
-  }, [cursor, filter]);
-  const tabs: [MoveFilter, string, number][] = [["all", "All", view.log.length], ["mine", "Mine", rated.total], ["errors", "Errors", errors]];
+    const el = box.current;
+    const row = el?.querySelector<HTMLElement>(".on");
+    if (!el || !row) return;
+    const top = row.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+    if (top < el.scrollTop) el.scrollTop = top - 8;
+    else if (top + row.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = top + row.offsetHeight - el.clientHeight + 8;
+  }, deps);
+}
+
+/** Your decisions (with a filter), or the whole game log. */
+export function Moves({ view, cursor, results, rated, threshold, filter, setFilter, only, setOnly, go }: {
+  view: View; cursor: number; results: Results; rated: Rated; threshold: number;
+  filter: MoveFilter; setFilter(f: MoveFilter): void; only: Label | null; setOnly(l: Label | null): void; go(i: number): void;
+}) {
+  const decisionsTab = filter !== "all";
+  const moments = useMemo(() => new Map(rated.list.filter((x) => x.m).map((x) => [x.d.i, x.m!])), [rated]);
+  const shown = useMemo(() => rated.list.filter(({ m }) => {
+    if (only) return m?.label === only;
+    if (filter === "errors") return m && ERRORS.has(m.label);
+    return true;
+  }), [rated, filter, only]);
+  const list = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  useKeepInView(list, [cursor, filter, only]);
+  useKeepInView(log, [cursor, filter]);
+
+  const tab = (decisions: boolean) => { setOnly(null); setFilter(decisions ? "mine" : "all"); };
+  const chip = (f: MoveFilter) => { setOnly(null); setFilter(f); };
+  let lastTurn: number | null = null;
   return (
-    <div className="movelist">
-      <div className="m-tabs" role="tablist">
-        {tabs.map(([f, text, n]) => (
-          <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
-            {text}<span className="num">{n}</span>
-          </button>
-        ))}
+    <div className="box">
+      <div className="tabs" role="tablist">
+        <button className="tab" role="tab" aria-selected={decisionsTab} onClick={() => tab(true)}>Your decisions<span className="num">{rated.total}</span></button>
+        <button className="tab" role="tab" aria-selected={!decisionsTab} onClick={() => tab(false)}>Game log<span className="num">{view.log.length}</span></button>
       </div>
-      <div className="moves" ref={box}>
-        {rows.map((k, n) => {
-          const e = view.log[k];
-          const first = n === 0 || view.log[rows[n - 1]].turn !== e.turn;
-          const m = moments.get(k);
-          const label = m && m.label !== "Decided" ? m.label : undefined;
-          const q = !m && swing(results.positions[k + 1], threshold) ? results.positions[k + 1] : undefined;
-          const mine = view.colors[e.by] === view.viewer;
-          const cost = label && label !== "Best" && m!.loss >= 0.005 ? m!.loss : 0;
-          return (
-            <button key={k} className={mine ? "mv mine" : "mv"} aria-current={k === cursor - 1 || undefined} onClick={() => go(k + 1)}>
-              <span className="mv-turn num">{first ? e.turn : ""}</span>
-              <i className="sq" style={{ background: PLAYER[view.colors[e.by]] }} />
-              <span className="mv-text">{e.dice ? `Rolled ${e.dice[0] + e.dice[1]}` : e.text}</span>
-              <span className="mv-mark">{label && <MarkIcon label={label} size={18} />}</span>
-              {cost ? (
-                <span className={`mv-d num t-${label}`}>{points(-cost)}</span>
-              ) : (
-                <span className={`mv-d num ${real(q) ? (q!.d! > 0 ? "up" : "down") : ""}`}>{real(q) ? points(q!.d!) : ""}</span>
-              )}
-            </button>
-          );
-        })}
-        {filter === "all" && <Result view={view} />}
-        {!rows.length && <p className="muted m-none">{filter === "errors" ? "No inaccuracies, mistakes or blunders" : "No rated decisions yet"}</p>}
-      </div>
+      {decisionsTab ? (
+        <>
+          <div className="list-head">
+            <button className="chip" aria-pressed={filter === "mine" && !only} onClick={() => chip("mine")}>All</button>
+            <button className="chip" aria-pressed={filter === "errors" && !only} onClick={() => chip("errors")}>Inaccuracies and worse</button>
+            {only && <button className="chip" aria-pressed onClick={() => setOnly(null)}>Only {only} ×</button>}
+          </div>
+          <div className="list" ref={list}>
+            {shown.map(({ d, m }) => (
+              <button key={d.i} className={d.i === cursor - 1 ? "item on" : "item"} onClick={() => go(d.i + 1)}>
+                {m ? <Disc label={m.label} /> : <span className="mark Decided" title="Not rated yet">·</span>}
+                <span className="tx"><span className="tn">Turn {d.turn}</span>{d.text}</span>
+                <span className="wv num">
+                  {m && m.label !== "Decided" && m.label !== "Best" && m.loss >= 0.005 ? <span className={`t-${m.label}`}>{points(-m.loss)}</span> : m && m.label !== "Decided" ? pct(m.playedWin) : ""}
+                </span>
+              </button>
+            ))}
+            {!shown.length && <p className="none">{rated.total ? "No decisions in this group." : "No rated decisions yet."}</p>}
+          </div>
+        </>
+      ) : (
+        <div className="log" ref={log}>
+          {view.log.map((e, k) => {
+            const head = e.turn !== lastTurn ? <div className="turnrow">Turn {e.turn}</div> : null;
+            lastTurn = e.turn;
+            const m = moments.get(k);
+            const q = !m && swing(results.positions[k + 1], threshold) ? results.positions[k + 1] : undefined;
+            return (
+              <div key={k} style={{ display: "contents" }}>
+                {head}
+                <button className={k === cursor - 1 ? "on" : undefined} onClick={() => go(k + 1)}>
+                  <span className="tn num">{k + 1}</span>
+                  <span className="dot sm" style={{ background: PLAYER[view.colors[e.by]] }} />
+                  {m && <Disc label={m.label} small />}
+                  <span className="tx">{e.text}</span>
+                  {q && <span className={q.d! > 0 ? "chg num up" : "chg num down"}>{points(q.d!)}</span>}
+                </button>
+              </div>
+            );
+          })}
+          <Result view={view} />
+        </div>
+      )}
     </div>
   );
 }
 
-/** A player as chess.com shows one above or below the board. */
-export function Strip({ view, cursor, seat, rolling }: { view: View; cursor: number; seat: number; rolling: number }) {
-  const color = view.colors[seat];
+/** One card per player, as in the artifact; yours shows your hand. */
+export function Players({ view, cursor }: { view: View; cursor: number }) {
   const frame = view.frames[cursor];
-  const p = frame.p[seat];
-  const me = color === view.viewer;
-  const vp = me ? frame.vpTrue : p.vp;
-  const last = view.log[cursor - 1];
-  const dice = last && view.colors[last.by] === color ? [...view.log.slice(0, cursor)].reverse().find((e) => e.turn === last.turn && e.dice)?.dice : null;
-  const devs = Object.entries(frame.devs ?? {}).filter(([, n]) => n > 0);
+  const turnSeat = view.log[cursor]?.by ?? -1;
+  // The viewer first.
+  const seats = view.colors.map((_, k) => k).sort((a, b) => Number(view.colors[b] === view.viewer) - Number(view.colors[a] === view.viewer));
   return (
-    <div className={me ? "strip me" : "strip"} data-seat={color}>
-      <i className="sq big" style={{ background: PLAYER[color] }} />
-      <span className="s-name">{name(color, view.viewer)}</span>
-      <span className="s-stat num" data-cards><small>cards</small>{p.res}</span>
-      <span className="s-stat num"><small>dev</small>{p.dev}</span>
-      <span className="s-stat num"><small>knights</small>{p.knights}</span>
-      <span className="s-stat num"><small>road</small>{p.road}</span>
-      {p.lr && <span className="tag" title="Longest road"><span className="long">Longest road</span><span className="short">LR</span></span>}
-      {p.la && <span className="tag" title="Largest army"><span className="long">Largest army</span><span className="short">LA</span></span>}
-      <span className="spacer" />
-      {dice && <span className="dice"><Die value={dice[0]} size={20} rolling={rolling} /><Die value={dice[1]} size={20} rolling={rolling} /></span>}
-      <span className="s-vp num"><b>{vp}</b><small>/{view.vpsToWin}</small></span>
-      {me && (
-        <div className="hand">
-          {RESOURCES.map((r, k) => (
-            <span key={r} className={frame.hand[k] ? "card" : "card none"} data-res={k} title={RES[r].name} style={frame.hand[k] ? { background: RES[r].fill, color: r === "WOOD" || r === "BRICK" ? "#fff" : "#1c1b19" } : undefined}>
-              <b className="num">{frame.hand[k]}</b>
-            </span>
-          ))}
-          {devs.map(([d, n]) => <span key={d} className="devcard num">{n} {d.replace(/_/g, " ").toLowerCase()}</span>)}
-        </div>
-      )}
+    <div className="players">
+      {seats.map((seat) => {
+        const color = view.colors[seat];
+        const p = frame.p[seat];
+        const me = color === view.viewer;
+        const devs = Object.entries(frame.devs ?? {}).filter(([, n]) => n > 0);
+        return (
+          <div key={color} className={seat === turnSeat ? "pl turn" : "pl"} data-seat={color}>
+            <div className="name">
+              <span className="dot" style={{ background: PLAYER[color] }} />
+              {name(color, view.viewer)}
+              <span className="vp num" title={me ? "Victory points, hidden ones included" : "Visible victory points"}>
+                {me ? frame.vpTrue : p.vp}<small>/{view.vpsToWin}</small>
+              </span>
+            </div>
+            <div className="stats num">
+              <span data-cards>{p.res} cards</span><span>{p.dev} dev</span><span>{p.knights} knights</span><span>road {p.road}</span>
+              {p.lr && <span className="badge">Longest road</span>}
+              {p.la && <span className="badge">Largest army</span>}
+            </div>
+            {me && (
+              <div className="hand">
+                {RESOURCES.map((r, k) => frame.hand[k] ? (
+                  <span key={r} className="card num" data-res={k} style={{ background: RES[r].fill }}>{frame.hand[k]} {RES[r].name}</span>
+                ) : null)}
+                {!frame.hand.some(Boolean) && <span className="stats">No cards</span>}
+                {devs.map(([d, n]) => <span key={d} className="badge num">{n}× {d.replace(/_/g, " ").toLowerCase()}</span>)}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

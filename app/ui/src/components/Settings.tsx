@@ -71,8 +71,8 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
       footer={
         <>
           {error && <p className="error">{error}</p>}
-          <button className="btn subtle" onClick={() => setDraft({ ...meta.defaults })}><RotateCcw /> Analysis defaults</button>
-          <button className="btn primary" disabled={!changed || saving} onClick={apply}>Apply to analysis</button>
+          <button className="hbtn" onClick={() => setDraft({ ...meta.defaults })}><RotateCcw /> Analysis defaults</button>
+          <button className="hbtn primary" disabled={!changed || saving} onClick={apply}>Apply to analysis</button>
         </>
       }
     >
@@ -118,7 +118,7 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
         </Field>
         <Field label="Seed" hint="Which hidden worlds are drawn">{number("seed")}</Field>
         <Field label="This game's results" hint="Throw them away and simulate again">
-          <button className="btn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
+          <button className="hbtn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
         </Field>
       </details>
     </Dialog>

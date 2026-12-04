@@ -21,7 +21,7 @@ export function Dialog({ title, side, onClose, children, footer }: Props) {
       <div className="inner">
         <header>
           <h2>{title}</h2>
-          <button className="icon" onClick={onClose} aria-label="Close"><X /></button>
+          <button className="x" onClick={onClose} aria-label="Close"><X /></button>
         </header>
         <div className="body">{children}</div>
         {footer && <footer>{footer}</footer>}

@@ -1,20 +1,24 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PLAYER } from "../format";
 import type { Board as BoardData, Label, Moment, Target, View } from "../types";
-import { GLYPHS } from "./Art";
 import { Mark } from "./Mark";
 
 const S = 50;
 
-/** Flat, muted land so the players' pieces carry the colour. */
-export const LAND: Record<string, { fill: string; ink: string }> = {
-  WOOD: { fill: "#4d6a45", ink: "#3f5939" },
-  BRICK: { fill: "#a2593d", ink: "#8b4a31" },
-  SHEEP: { fill: "#87a05c", ink: "#748b4d" },
-  WHEAT: { fill: "#c7a24c", ink: "#b08d3c" },
-  ORE: { fill: "#767d86", ink: "#666c74" },
-  DESERT: { fill: "#a8987a", ink: "#958668" },
+/** Tile colours as in the artifact. */
+export const LAND: Record<string, string> = {
+  WOOD: "#3f7a3a",
+  BRICK: "#b5573a",
+  SHEEP: "#93c15a",
+  WHEAT: "#e2b33c",
+  ORE: "#8a949b",
+  DESERT: "#d9c48f",
 };
+const SAND = "var(--sand)";
+const TOKEN = "#f7efd9";
+const INK = "#1d2326";
+const HOT = "#c0302a";
+const ROPE = "#f3e7c4";
 
 const hex = (x: number, y: number, r: number) =>
   Array.from({ length: 6 }, (_, k) => {
@@ -23,44 +27,41 @@ const hex = (x: number, y: number, r: number) =>
   }).join(" ");
 
 const Land = memo(function Land({ board }: { board: BoardData }) {
+  const node = (id: number) => board.nodes[id].map((v) => v * S);
   return (
     <g>
-      {board.ports.map((p, k) => {
-        // A harbour: a shallow wedge from its two corners out to sea, and the
-        // rate on a small square in the resource's colour (plain for 3:1).
-        const [a, b] = p.nodes.map((id) => board.nodes[id].map((v) => v * S));
-        const mx = (a[0] + b[0]) / 2;
-        const my = (a[1] + b[1]) / 2;
-        const tx = mx + (p.x * S - mx) * 0.62;
-        const ty = my + (p.y * S - my) * 0.62;
-        const look = p.res ? LAND[p.res] : null;
-        return (
-          <g key={`p${k}`} className="b-port">
-            <polygon points={`${a[0]},${a[1]} ${b[0]},${b[1]} ${tx},${ty}`} className="b-dock" />
-            <rect x={tx - 9} y={ty - 9} width="18" height="18" fill={look ? look.fill : "var(--port)"} />
-            <text x={tx} y={ty + 3.3} textAnchor="middle" className={look ? "on-res" : undefined}>{p.res ? "2:1" : "3:1"}</text>
-          </g>
-        );
-      })}
+      {board.tiles.map((t) => <polygon key={`s${t.id}`} points={hex(t.x * S, t.y * S, S * 1.12)} fill="var(--sea-deep)" />)}
+      {board.tiles.map((t) => <polygon key={`b${t.id}`} points={hex(t.x * S, t.y * S, S * 1.04)} fill={SAND} />)}
       {board.tiles.map((t) => {
         const x = t.x * S;
         const y = t.y * S;
         const hot = t.num === 6 || t.num === 8;
         const pips = t.num ? 6 - Math.abs(7 - t.num) : 0;
-        const look = LAND[t.res ?? "DESERT"];
+        const ink = hot ? HOT : INK;
         return (
           <g key={t.id}>
-            <polygon data-tile={t.id} points={hex(x, y, S * 0.95)} fill={look.fill} />
-            <g fill={look.ink} transform={`translate(${x - 11} ${y - (t.num ? 36 : 11)}) scale(${22 / 24})`}>{GLYPHS[t.res ?? "DESERT"]}</g>
+            <polygon data-tile={t.id} points={hex(x, y, S * 0.96)} fill={LAND[t.res ?? "DESERT"]} stroke={SAND} strokeWidth="2" />
             {t.num && (
-              <g className={hot ? "b-num hot" : "b-num"}>
-                <circle cx={x} cy={y + 6} r={S * 0.3} fill="var(--token)" />
-                <text x={x} y={y + 10} textAnchor="middle">{t.num}</text>
-                {Array.from({ length: pips }, (_, k) => (
-                  <circle key={k} cx={x + (k - (pips - 1) / 2) * 3.4} cy={y + 15.5} r="1.2" />
-                ))}
-              </g>
+              <>
+                <circle cx={x} cy={y} r={S * 0.33} fill={TOKEN} stroke="rgba(0,0,0,.25)" />
+                <text x={x} y={y + 4} textAnchor="middle" fontFamily="Bricolage Grotesque, sans-serif" fontWeight="800" fontSize={S * 0.36} fill={ink}>{t.num}</text>
+                {Array.from({ length: pips }, (_, k) => <circle key={k} cx={x + (k - (pips - 1) / 2) * 5} cy={y + S * 0.19} r="1.7" fill={ink} />)}
+              </>
             )}
+          </g>
+        );
+      })}
+      {board.ports.map((p, k) => {
+        const px = p.x * S;
+        const py = p.y * S;
+        return (
+          <g key={`p${k}`}>
+            {p.nodes.map((id) => {
+              const [nx, ny] = node(id);
+              return <line key={id} x1={px + (nx - px) * 0.25} y1={py + (ny - py) * 0.25} x2={px + (nx - px) * 0.82} y2={py + (ny - py) * 0.82} stroke={ROPE} strokeWidth="4" strokeLinecap="round" />;
+            })}
+            <circle cx={px} cy={py} r={S * 0.3} fill={p.res ? LAND[p.res] : TOKEN} stroke={ROPE} strokeWidth="2" />
+            <text x={px} y={py + 4} textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="11" fill={p.res ? "#fff" : INK}>{p.res ? "2:1" : "3:1"}</text>
           </g>
         );
       })}
@@ -84,54 +85,41 @@ function at(board: BoardData, target: NonNullable<Target>) {
 
 /** A later build's step number: a small solid disc, at least ~9 px on screen. */
 function Step({ x, y, n, unit }: { x: number; y: number; n: number; unit: number }) {
-  const f = Math.max(10.5, 9.5 / unit); // font size in board units
+  const f = Math.max(10.5, 9.5 / unit);
   return (
-    <g className="b-spot b-later">
-      <circle cx={x} cy={y} r={f * 0.72} fill="var(--Best)" />
-      <text x={x} y={y + f * 0.34} textAnchor="middle" fontSize={f}>{n}</text>
+    <g pointerEvents="none">
+      <circle cx={x} cy={y} r={f * 0.72} fill="var(--Best)" stroke="#fff" strokeWidth="1.5" />
+      <text x={x} y={y + f * 0.34} textAnchor="middle" fontSize={f} fontFamily="Inter, sans-serif" fontWeight="700" fill="#fff">{n}</text>
     </g>
   );
 }
 
-/** A filled patch where a move went, in its rating's colour, with the mark. */
-function Spot({ board, target, kind, badge, later, unit = 1, lifted }: { board: BoardData; target: Target; kind: Label | "last" | "hover"; badge?: Label; later?: number; unit?: number; lifted?: boolean }) {
+/** The artifact's marker: a ring (dashed for the best move) round where a move went. */
+function Spot({ board, target, kind, dashed, badge, later, unit = 1, lifted }: {
+  board: BoardData; target: Target; kind: Label | "last" | "hover"; dashed?: boolean; badge?: Label; later?: number; unit?: number; lifted?: boolean;
+}) {
   if (!target) return null;
-  if (later) {
-    // A later build of the plan: smaller and fainter than its first step, with
-    // its place in the plan (the first build carries the star). On the played
-    // move's spot the number is drawn above the pieces instead (see Board).
-    const { x, y, line } = at(board, target);
-    return (
-      <g className="b-spot">
-        {line ? (
-          <line x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke={`var(--${kind})`} strokeWidth="9" opacity=".4" />
-        ) : (
-          <circle cx={x} cy={y} r={S * 0.24} fill={`var(--${kind})`} opacity=".4" />
-        )}
-        {!lifted && <Step x={x} y={y} n={later} unit={unit} />}
-      </g>
-    );
-  }
   const { x, y, line, tile } = at(board, target);
-  const fill = `var(--${kind})`;
+  const color = `var(--${kind})`;
+  const dash = dashed ? "7 6" : undefined;
+  const r = tile ? S * 0.78 : later ? S * 0.24 : S * 0.34;
   return (
-    <g className="b-spot" opacity={kind === "last" ? 1 : undefined}>
+    <g pointerEvents="none" opacity={later ? 0.85 : 1}>
       {line ? (
-        <line x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke={fill} strokeWidth="16" opacity=".55" />
-      ) : tile ? (
-        <polygon points={hex(x, y, S * 0.95)} fill={fill} opacity=".5" />
+        <line x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke={color} strokeWidth={later ? 9 : 13} strokeLinecap="round" strokeOpacity=".6" strokeDasharray={dash} />
       ) : (
-        <circle cx={x} cy={y} r={S * 0.36} fill={fill} opacity=".55" />
+        <circle cx={x} cy={y} r={r} fill="none" stroke={color} strokeWidth={later ? 3 : 4} strokeDasharray={dash} />
       )}
-      {badge && <Mark label={badge} x={x + 13} y={y - 15} r={9} />}
+      {later && !lifted && <Step x={x} y={y} n={later} unit={unit} />}
+      {badge && <Mark label={badge} x={x + (tile ? r * 0.75 : 15)} y={y - (tile ? r * 0.8 : 16)} r={9} />}
     </g>
   );
 }
 
 const same = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
-const SETTLEMENT = "M-7.5 7.5 V-2 L0 -9.5 L7.5 -2 V7.5 Z";
-const CITY = "M-12 8.5 V-3.5 L-5 -10.5 L2 -3.5 V-1.5 H12 V8.5 Z";
+const SETTLEMENT = "M-7 7 V-1 L0 -8 L7 -1 V7 Z";
+const CITY = "M-11 8 V-4 L-4 -10 L2 -4 V-2 H11 V8 Z";
 
 interface Props {
   view: View;
@@ -143,31 +131,19 @@ interface Props {
 
 export function Board({ view, cursor, moment, showBest, hover }: Props) {
   const { board, colors } = view;
-  // Screen pixels per board unit, so step numbers stay readable on a phone.
   const ref = useRef<SVGSVGElement>(null);
   const [unit, setUnit] = useState(1);
   const frame = view.frames[cursor];
   const last = cursor > 0 ? view.log[cursor - 1] : null;
 
-  // Crop to what is drawn: the land hexes and the harbour squares, no open sea.
+  // As the artifact: everything drawn plus a margin of sea.
   const box = useMemo(() => {
     const xs: number[] = [];
     const ys: number[] = [];
-    for (const t of board.tiles) {
-      xs.push((t.x - 0.83) * S, (t.x + 0.83) * S);
-      ys.push((t.y - 0.95) * S, (t.y + 0.95) * S);
-    }
-    for (const p of board.ports) {
-      const [a, b] = p.nodes.map((id) => board.nodes[id].map((v) => v * S));
-      const mx = (a[0] + b[0]) / 2;
-      const my = (a[1] + b[1]) / 2;
-      xs.push(mx + (p.x * S - mx) * 0.62 - 10, mx + (p.x * S - mx) * 0.62 + 10);
-      ys.push(my + (p.y * S - my) * 0.62 - 10, my + (p.y * S - my) * 0.62 + 10);
-    }
-    const pad = 4;
-    const x0 = Math.min(...xs) - pad;
-    const y0 = Math.min(...ys) - pad;
-    return [x0, y0, Math.max(...xs) + pad - x0, Math.max(...ys) + pad - y0].map((v) => +v.toFixed(1));
+    board.tiles.forEach((t) => { xs.push(t.x); ys.push(t.y); });
+    board.ports.forEach((p) => { xs.push(p.x); ys.push(p.y); });
+    const pad = 0.75;
+    return [(Math.min(...xs) - pad) * S, (Math.min(...ys) - pad) * S, (Math.max(...xs) - Math.min(...xs) + 2 * pad) * S, (Math.max(...ys) - Math.min(...ys) + 2 * pad) * S].map((v) => +v.toFixed(1));
   }, [board]);
 
   useEffect(() => {
@@ -191,47 +167,52 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
   const played = rated?.options.find((o) => o.played);
   const best = rated?.options.find((o) => o.best);
   const shownBest = best && !best.played && rated!.clear !== false ? best : undefined;
-  // A plan that starts with a trade still builds somewhere: show where.
   const planAt = shownBest?.planAt && !same(shownBest.planAt, shownBest.target) ? shownBest.planAt : null;
   const planMore = (shownBest?.planMore ?? []).filter((t) => t && !same(t, shownBest!.target) && !same(t, planAt));
 
   return (
-    <svg ref={ref} className="board" viewBox={box.join(" ")} role="img" aria-label="Board at the selected action">
+    <svg ref={ref} className="board" viewBox={box.join(" ")} role="img" aria-label="Catan board at the selected moment">
       <Land board={board} />
       {rolled && rolled !== 7 &&
         board.tiles.filter((t) => t.num === rolled).map((t) => (
-          <polygon key={t.id} points={hex(t.x * S, t.y * S, S * 0.95)} className={t.id === frame.rob ? "b-roll blocked" : "b-roll"} />
+          <polygon key={t.id} points={hex(t.x * S, t.y * S, S * 0.96)} fill={t.id === frame.rob ? "#000" : "#fff"} opacity=".25" pointerEvents="none" />
         ))}
+      {robber && (() => {
+        const rx = robber.x * S - S * 0.52;
+        const ry = robber.y * S + S * 0.05;
+        return (
+          <g aria-label="robber">
+            <ellipse cx={rx} cy={ry + 14} rx="9" ry="3.5" fill="rgba(0,0,0,.35)" />
+            <path d={`M ${rx - 8} ${ry + 13} Q ${rx - 7} ${ry - 4} ${rx} ${ry - 6} Q ${rx + 7} ${ry - 4} ${rx + 8} ${ry + 13} Z`} fill="#2b2f33" />
+            <circle cx={rx} cy={ry - 10} r="6" fill="#2b2f33" />
+          </g>
+        );
+      })()}
       {frame.r.map(([a, b, c]) => {
         const [x1, y1] = node(a);
         const [x2, y2] = node(b);
-        const k = 0.2;
+        const k = 0.14;
+        const p = { x1: x1 + (x2 - x1) * k, y1: y1 + (y2 - y1) * k, x2: x2 - (x2 - x1) * k, y2: y2 - (y2 - y1) * k };
         return (
-          <line key={`${a}-${b}`} x1={x1 + (x2 - x1) * k} y1={y1 + (y2 - y1) * k} x2={x2 - (x2 - x1) * k} y2={y2 - (y2 - y1) * k}
-            stroke={PLAYER[colors[c]]} strokeWidth="7" />
+          <g key={`${a}-${b}`}>
+            <line {...p} stroke="rgba(0,0,0,.55)" strokeWidth="9" strokeLinecap="round" />
+            <line {...p} stroke={PLAYER[colors[c]]} strokeWidth="6" strokeLinecap="round" />
+          </g>
         );
       })}
-      {robber && (
-        <g transform={`translate(${robber.x * S - 22} ${robber.y * S + 2})`} aria-label="robber">
-          <path d="M-6.5 12 Q-5.5 -2 0 -4 Q5.5 -2 6.5 12 Z" fill="var(--robber)" />
-          <circle cy="-8" r="5" fill="var(--robber)" />
-        </g>
-      )}
-      {last?.target && !played && <Spot board={board} target={last.target} kind="last" />}
-      {showBest && planMore.map((t, k) => <Spot key={`m${k}`} board={board} target={t} kind="Best" later={k + 2} unit={unit} lifted={!!played && same(t, played.target)} />)}
-      {showBest && shownBest && shownBest.target && <Spot board={board} target={shownBest.target} kind="Best" badge="Best" />}
-      {showBest && planAt && <Spot board={board} target={planAt} kind="Best" badge={shownBest?.target ? undefined : "Best"} />}
-      {played && <Spot board={board} target={played.target} kind={rated!.label} />}
       {frame.b.map(([n, c, kind]) => {
         const [x, y] = node(n);
-        return <path key={`${n}${kind}`} d={kind === "c" ? CITY : SETTLEMENT} transform={`translate(${x} ${y})`} fill={PLAYER[colors[c]]} className="b-piece" />;
+        return <path key={`${n}${kind}`} d={kind === "c" ? CITY : SETTLEMENT} transform={`translate(${x} ${y})`} fill={PLAYER[colors[c]]} stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />;
       })}
-      {played?.target && (() => { const { x, y } = at(board, played.target); return <Mark label={rated!.label} x={x + 13} y={y - 15} r={9} />; })()}
+      {last?.target && !played && <Spot board={board} target={last.target} kind="last" />}
+      {showBest && planMore.map((t, k) => <Spot key={`m${k}`} board={board} target={t} kind="Best" dashed later={k + 2} unit={unit} lifted={!!played && same(t, played.target)} />)}
+      {showBest && shownBest && shownBest.target && <Spot board={board} target={shownBest.target} kind="Best" dashed badge="Best" />}
+      {showBest && planAt && <Spot board={board} target={planAt} kind="Best" dashed badge={shownBest?.target ? undefined : "Best"} />}
+      {played && <Spot board={board} target={played.target} kind={rated!.label} badge={rated!.label} />}
       {showBest && played?.target && planMore.map((t, k) => {
-        // A later step on the played spot: its number sits opposite the mark.
         if (!t || !same(t, played.target)) return null;
         const { x, y } = at(board, t);
-        return <Step key={`l${k}`} x={x - 13} y={y + 15} n={k + 2} unit={unit} />;
+        return <Step key={`l${k}`} x={x - 15} y={y + 16} n={k + 2} unit={unit} />;
       })}
       {hover && <Spot board={board} target={hover} kind="hover" />}
     </svg>
