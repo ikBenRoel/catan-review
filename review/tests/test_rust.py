@@ -67,6 +67,23 @@ def test_playouts_do_not_depend_on_the_number_of_threads(positions):
     assert any(winner >= 0 for r in one for winner, _ in r)
 
 
+def test_noisy_playouts_off_by_default_and_same_shape(positions):
+    jobs = []
+    for entry, game in positions[::40]:
+        world = sample_world(game, game.state.current_color(), random.Random(5))
+        mirror = catan_rs.Game(snapshot(world))
+        jobs.append((snapshot(world), mirror.actions()[:3], 11))
+    plain = catan_rs.playouts(jobs, 250, 2)
+    assert plain == catan_rs.playouts(jobs, 250, 2, 0.0, "uniform")
+    assert plain == catan_rs.playouts(jobs, 250, 2, 0.0, "top3")
+    for noise in ("uniform", "top3"):
+        noisy = catan_rs.playouts(jobs, 250, 2, 0.3, noise)
+        assert [len(r) for r in noisy] == [len(r) for r in plain]
+        assert noisy == catan_rs.playouts(jobs, 250, 1, 0.3, noise)
+    with pytest.raises(ValueError):
+        catan_rs.playouts(jobs, 250, 1, 0.3, "bogus")
+
+
 def test_review_runs_with_either_engine():
     """The same decisions and the same candidates; the win chances are estimates."""
     import gamefile

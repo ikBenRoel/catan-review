@@ -6,8 +6,9 @@ use std::collections::VecDeque;
 #[derive(Clone)]
 pub enum Chance {
     /// xoshiro256** streams: dice (incl. balanced-dice draws) and steals apart,
-    /// so a divergence in one does not shift the other.
-    Random { dice: [u64; 4], steal: [u64; 4] },
+    /// so a divergence in one does not shift the other. ``policy`` is for the
+    /// optional noisy playout policy only (E24), so it never shifts either.
+    Random { dice: [u64; 4], steal: [u64; 4], policy: [u64; 4] },
     /// Recorded outcomes: die faces and stolen resource indexes, in order.
     Tape(VecDeque<u8>),
 }
@@ -17,6 +18,7 @@ impl Chance {
         Chance::Random {
             dice: Self::spread(seed),
             steal: Self::spread(seed ^ 0x5354_4541_4c00_0000),
+            policy: Self::spread(seed ^ 0x504f_4c49_4359_0000),
         }
     }
 
@@ -81,6 +83,22 @@ impl Chance {
         match self {
             Chance::Random { dice, .. } => Self::below(dice, n),
             Chance::Tape(_) => panic!("a tape holds outcomes, not indexes"),
+        }
+    }
+
+    /// Uniform in [0, 1) from the policy stream; None for a tape.
+    pub fn policy_unit(&mut self) -> Option<f64> {
+        match self {
+            Chance::Random { policy, .. } => Some((Self::next(policy) >> 11) as f64 / (1u64 << 53) as f64),
+            Chance::Tape(_) => None,
+        }
+    }
+
+    /// Uniform in 0..n from the policy stream; None for a tape.
+    pub fn policy_below(&mut self, n: u32) -> Option<u32> {
+        match self {
+            Chance::Random { policy, .. } => Some(Self::below(policy, n)),
+            Chance::Tape(_) => None,
         }
     }
 

@@ -149,7 +149,13 @@ type Job = (Snapshot, Vec<Move>, u64);
 /// Tries every candidate of every world and plays the game out with the value
 /// bot. Returns per world and candidate (winning seat or -1, moves played).
 #[pyfunction]
-fn playouts(py: Python<'_>, jobs: Vec<Job>, turn_cap: i32, threads: usize) -> PyResult<Vec<Vec<(i32, u32)>>> {
+#[pyo3(signature = (jobs, turn_cap, threads, eps=0.0, noise="uniform"))]
+fn playouts(py: Python<'_>, jobs: Vec<Job>, turn_cap: i32, threads: usize, eps: f64, noise: &str) -> PyResult<Vec<Vec<(i32, u32)>>> {
+    let mode = match noise {
+        "uniform" => value::Noise::Uniform,
+        "top3" => value::Noise::Top3,
+        other => return Err(PyValueError::new_err(format!("unknown noise {other:?}, use \"uniform\" or \"top3\""))),
+    };
     let mut worlds = Vec::with_capacity(jobs.len());
     for (snapshot, candidates, seed) in &jobs {
         let state = snapshot.to_state(None).map_err(PyValueError::new_err)?;
@@ -157,7 +163,7 @@ fn playouts(py: Python<'_>, jobs: Vec<Job>, turn_cap: i32, threads: usize) -> Py
         worlds.push(sim::World { state, candidates, seed: *seed });
     }
     // other Python threads keep running meanwhile
-    let results = py.detach(|| guard(|| sim::run(&worlds, turn_cap, threads)))?;
+    let results = py.detach(|| guard(|| sim::run(&worlds, turn_cap, threads, eps, mode)))?;
     Ok(results
         .iter()
         .map(|r| r.iter().map(|o| (o.winner.map_or(-1, |w| w as i32), o.moves)).collect())

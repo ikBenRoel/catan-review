@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::actions::Action;
 use crate::chance::Chance;
 use crate::state::State;
+use crate::value::Noise;
 
 /// One sampled world and the moves to compare in it.
 pub struct World {
@@ -23,7 +24,7 @@ pub struct Outcome {
 
 /// The value bot plays every seat until someone wins or ``turn_cap`` turns
 /// have passed.
-fn playout(state: &mut State, chance: &mut Chance, turn_cap: i32, process: u64, actions: &mut Vec<Action>) -> Outcome {
+fn playout(state: &mut State, chance: &mut Chance, turn_cap: i32, process: u64, actions: &mut Vec<Action>, eps: f64, mode: Noise) -> Outcome {
     let limit = state.num_turns + turn_cap;
     let mut moves = 0;
     loop {
@@ -34,7 +35,7 @@ fn playout(state: &mut State, chance: &mut Chance, turn_cap: i32, process: u64, 
         state.playable_actions(actions);
         assert!(!actions.is_empty(), "no moves");
         state.python_order(actions, process);
-        let action = state.decide(actions, chance);
+        let action = state.decide_noisy(actions, chance, eps, mode);
         state.apply(&action, None, chance);
         moves += 1;
     }
@@ -43,17 +44,17 @@ fn playout(state: &mut State, chance: &mut Chance, turn_cap: i32, process: u64, 
 /// Plays ``candidate`` in the world and the game out from there. Every
 /// candidate of a world starts from the same random stream, so differences
 /// come from the move more than from luck.
-fn try_candidate(world: &World, candidate: &Action, turn_cap: i32, actions: &mut Vec<Action>) -> Outcome {
+fn try_candidate(world: &World, candidate: &Action, turn_cap: i32, actions: &mut Vec<Action>, eps: f64, mode: Noise) -> Outcome {
     let mut state = world.state.clone();
     // a map of its own: copies count references, which threads would fight over
     state.map = Arc::new((*world.state.map).clone());
     let mut chance = Chance::seeded(world.seed);
     state.apply(candidate, None, &mut chance);
-    playout(&mut state, &mut chance, turn_cap, world.seed, actions)
+    playout(&mut state, &mut chance, turn_cap, world.seed, actions, eps, mode)
 }
 
 /// ``result[w][c]``: candidate ``c`` of world ``w``.
-pub fn run(worlds: &[World], turn_cap: i32, threads: usize) -> Vec<Vec<Outcome>> {
+pub fn run(worlds: &[World], turn_cap: i32, threads: usize, eps: f64, mode: Noise) -> Vec<Vec<Outcome>> {
     let tasks: Vec<(usize, usize)> = worlds
         .iter()
         .enumerate()
@@ -65,7 +66,7 @@ pub fn run(worlds: &[World], turn_cap: i32, threads: usize) -> Vec<Vec<Outcome>>
         let mut actions = Vec::new();
         while let Some(&(w, c)) = tasks.get(next.fetch_add(1, Ordering::Relaxed)) {
             let world = &worlds[w];
-            done.push((w, c, try_candidate(world, &world.candidates[c], turn_cap, &mut actions)));
+            done.push((w, c, try_candidate(world, &world.candidates[c], turn_cap, &mut actions, eps, mode)));
         }
         done
     };

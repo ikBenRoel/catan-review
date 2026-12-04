@@ -147,4 +147,49 @@ impl State {
         }
         best
     }
+
+    /// Like ``decide``, but with probability ``eps`` (a coin from the policy
+    /// stream) plays a noisy move instead: any playable action (Uniform) or one
+    /// of the three best by value (Top3). With ``eps`` 0, one action or a tape
+    /// it is exactly ``decide`` and draws nothing from the policy stream.
+    pub fn decide_noisy(&self, actions: &[Action], chance: &mut Chance, eps: f64, mode: Noise) -> Action {
+        if eps <= 0.0 || actions.len() == 1 {
+            return self.decide(actions, chance);
+        }
+        let coin = match chance.policy_unit() {
+            Some(c) => c,
+            None => return self.decide(actions, chance),
+        };
+        if coin >= eps {
+            return self.decide(actions, chance);
+        }
+        match mode {
+            Noise::Uniform => actions[chance.policy_below(actions.len() as u32).unwrap() as usize],
+            Noise::Top3 => {
+                let seat = self.current_player;
+                let mut scored: Vec<(f64, usize)> = actions
+                    .iter()
+                    .enumerate()
+                    .map(|(i, action)| {
+                        let mut next = self.clone();
+                        let mut fork = chance.fork().expect("random chance");
+                        next.apply(action, None, &mut fork);
+                        (next.value(seat), i)
+                    })
+                    .collect();
+                // best first, earlier action first among equals
+                scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)));
+                scored.truncate(3);
+                let pick = chance.policy_below(scored.len() as u32).unwrap() as usize;
+                actions[scored[pick].1]
+            }
+        }
+    }
+}
+
+/// How a noisy playout policy strays from the value bot (E24).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Noise {
+    Uniform,
+    Top3,
 }
