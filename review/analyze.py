@@ -18,7 +18,7 @@ import time
 
 from catanatron.game import Game
 from catanatron.models.player import Color
-from catanatron.models.enums import ActionType
+from catanatron.models.enums import ActionPrompt, ActionType
 from catanatron.players.value import ValueFunctionPlayer, get_value_fn
 
 from infoset import sample_world
@@ -81,17 +81,106 @@ def playout(world):
 # -------------------------------------------------------------- evaluation
 
 
+# Actions that end a turn plan: the outcome after them is random (or it is
+# somebody else's move), so the plan is not carried on past them.
+_PLAN_STOP = {
+    ActionType.END_TURN,
+    ActionType.ROLL,
+    ActionType.BUY_DEVELOPMENT_CARD,
+}
+
+
+def continue_turn(world, viewer, max_steps=20, on_step=None):
+    """Plays ``viewer``'s own turn on ``world`` (a sampled copy, changed in
+    place) with the value-bot policy, until it would end the turn, roll, buy a
+    development card (random draw), steal from someone (random card), or the
+    game is over. Follow-up prompts of the viewer's own actions that need no
+    randomness (robber after a Knight, free roads) are played too.
+
+    Returns the executed actions. ``on_step(world, action)``, when given, is
+    called just before each action is executed (to describe it in place)."""
+    done = []
+    for _ in range(max_steps):
+        if world.winning_color() is not None:
+            break
+        state = world.state
+        if state.current_color() != viewer:
+            break
+        if state.current_prompt not in (ActionPrompt.PLAY_TURN, ActionPrompt.MOVE_ROBBER):
+            break
+        actions = world.playable_actions
+        if not actions:
+            break
+        player = _policy[viewer]
+        action = _policy_decide(player, world, actions)
+        if action.action_type in _PLAN_STOP:
+            break
+        if on_step:
+            on_step(world, action)
+        world.execute(action, validate_action=False)
+        done.append(action)
+        if action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None:
+            break  # the stolen card is random
+    return done
+
+
+def plan_for(game, viewer, action, seed, describe=None):
+    """``action`` followed by what the viewer's policy would do with the rest
+    of the turn, on a world sampled for ``viewer`` (no hidden information).
+    With ``describe(game, action) -> text`` the plan is returned as texts
+    worked out on the world each step is played in."""
+    world = sample_world(game, viewer, random.Random(seed))
+    texts = []
+    steps = [action]
+    if describe:
+        texts.append(describe(world, action))
+    world.execute(action, validate_action=False)
+    if world.winning_color() is None and not (
+        action.action_type == ActionType.MOVE_ROBBER and action.value[1] is not None
+    ):
+        steps += continue_turn(
+            world, viewer, on_step=(lambda w, a: texts.append(describe(w, a))) if describe else None
+        )
+    return (steps, texts) if describe else steps
+
+
+PREFILTER = 30
+
+
+def plan_seed_for(analysis_seed, index):
+    """Seed of the world a decision's plans are shown on (not drawn from the
+    review's rng, so plans don't change which worlds are simulated)."""
+    return random.Random(f"plan-{analysis_seed}-{index}").getrandbits(64)
+
+
 def pick_candidates(game, viewer, played, rng, max_candidates=None):
+    """The moves to compare. Each is scored by the value function after the
+    move and the rest of the viewer's turn (``continue_turn``), so "trade, then
+    build a city" can beat moves that look better one ply ahead."""
     max_candidates = max_candidates or MAX_CANDIDATES
     actions = list(game.playable_actions)
     if len(actions) <= max_candidates:
         return actions
     # Rank on a sampled world so the ranking can't peek either.
     world = sample_world(game, viewer, random.Random(rng.getrandbits(64)))
-    scored = []
+    one_ply = []
     for a in actions:
         w = world.copy()
         w.execute(a, validate_action=False)
+        one_ply.append((_value_fn(w, viewer), a))
+    one_ply.sort(key=lambda x: x[0], reverse=True)
+    pool = [a for _, a in one_ply[:PREFILTER]]
+    for a in actions:
+        if a not in pool and a.action_type in (ActionType.MARITIME_TRADE, ActionType.END_TURN):
+            pool.append(a)
+    scored = []
+    for a in pool:
+        w = world.copy()
+        w.execute(a, validate_action=False)
+        if w.winning_color() is None and not (
+            a.action_type == ActionType.MOVE_ROBBER and a.value[1] is not None
+        ):
+            continue_turn(w, viewer)
         scored.append((_value_fn(w, viewer), a))
     scored.sort(key=lambda x: x[0], reverse=True)
     top = [a for _, a in scored[:max_candidates]]
@@ -288,7 +377,11 @@ def review(
             # decided and there is nothing to learn from comparing moves.
             decided = p_best < 0.02 or p_played > 0.98
             label = "Decided" if decided else label_for(loss, stderr)
+            plan_seed = plan_seed_for(analysis_seed, index)
             moment = {
+                "plan_seed": plan_seed,
+                "plan": plan_for(replay, viewer, best, plan_seed),
+                "played_plan": plan_for(replay, viewer, action, plan_seed),
                 "index": index,
                 "turn": replay.state.num_turns,
                 "played": action,

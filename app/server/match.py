@@ -98,6 +98,14 @@ class Match:
             game = self.positions()[i]
             return [{"text": build.choice_text(game, a), "target": build.target(game, a)} for a in actions]
 
+    def describe_plan(self, i, viewer, action, seed):
+        """Text of ``action`` and the rest of the viewer's turn after it, each
+        step described where it is played (a world sampled for the viewer)."""
+        with _words:
+            build.VIEWER = viewer
+            game = self.positions()[i]
+            return analyze.plan_for(game, viewer, action, seed, describe=build.choice_text)[1]
+
     # ---------------------------------------------------------------- view
 
     def view(self, viewer):

@@ -1,0 +1,105 @@
+"""Turn plans: "trade 4 Wool for Ore, then build a city" must be findable, and
+nothing in the plans or the candidate ranking may depend on hidden information."""
+
+import random
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from catanatron.game import Game
+from catanatron.models.actions import generate_playable_actions
+from catanatron.models.enums import ActionPrompt, ActionType
+from catanatron.models.player import Color
+from catanatron.players.weighted_random import WeightedRandomPlayer
+from catanatron.state_functions import (
+    get_player_freqdeck,
+    player_freqdeck_add,
+    player_freqdeck_subtract,
+)
+
+from analyze import continue_turn, make_players, pick_candidates, plan_for
+from infoset import sample_world
+
+VIEWER = Color.RED
+T = ActionType
+
+
+def set_hand(game, color, freqdeck):
+    """freqdeck order: wood, brick, sheep (wool), wheat, ore."""
+    player_freqdeck_subtract(game.state, color, get_player_freqdeck(game.state, color))
+    player_freqdeck_add(game.state, color, freqdeck)
+
+
+def trade_position(seed):
+    """RED to move after rolling, holding 4 Wool, 2 Wheat, 2 Ore: a 4:1 trade
+    into Ore makes a city affordable."""
+    game = Game(make_players(WeightedRandomPlayer), seed=seed)
+    while True:
+        game.play_tick()
+        s = game.state
+        if (
+            s.current_color() == VIEWER
+            and s.current_prompt == ActionPrompt.PLAY_TURN
+            and s.is_initial_build_phase is False
+            and any(a.action_type == T.END_TURN for a in game.playable_actions)
+            and len(game.playable_actions) > 1
+        ):
+            break
+    set_hand(game, VIEWER, [0, 0, 4, 2, 2])
+    game.state.player_state[f"P{s.colors.index(VIEWER)}_HAS_ROLLED"] = True
+    game.playable_actions = generate_playable_actions(game.state)
+    return game
+
+
+def find_case():
+    """A position and its 4 Wool -> 1 Ore trade (skips positions where RED's
+    ports change the trade into something else)."""
+    for seed in range(40):
+        g = trade_position(seed)
+        ore_trades = [
+            a for a in g.playable_actions
+            if a.action_type == T.MARITIME_TRADE and a.value[4] == "ORE"
+        ]
+        four = [a for a in ore_trades if a.value[:4] == ("SHEEP",) * 4]
+        if four:
+            return g, four
+    raise AssertionError("no trade position found")
+
+
+def test_trade_then_city_plan():
+    g, ore_trades = find_case()
+    trade = ore_trades[0]
+    steps = plan_for(g, VIEWER, trade, seed=1)
+    assert [a.action_type for a in steps][:2] == [T.MARITIME_TRADE, T.BUILD_CITY], steps
+    cands = pick_candidates(g, VIEWER, g.playable_actions[0], random.Random(5))
+    assert trade in cands
+
+
+def hidden_twin(game, seed):
+    """Same view for RED; different opponent hands, dev cards, deck and RNG."""
+    twin = sample_world(game, VIEWER, random.Random(seed))
+    twin.random = random.Random(seed + 1)
+    twin.state.random = twin.random
+    return twin
+
+
+def test_plans_and_candidates_ignore_hidden_info():
+    g, ore_trades = find_case()
+    twin = hidden_twin(g, 777)
+    assert g.state.player_state != twin.state.player_state  # the hidden truth does differ
+    played = g.playable_actions[0]
+    trade = ore_trades[0]
+    for s in range(3):
+        assert plan_for(g, VIEWER, trade, s) == plan_for(twin, VIEWER, trade, s)
+        assert plan_for(g, VIEWER, played, s) == plan_for(twin, VIEWER, played, s)
+    assert pick_candidates(g, VIEWER, played, random.Random(3)) == pick_candidates(
+        twin, VIEWER, played, random.Random(3)
+    )
+
+
+def test_continue_turn_stops_before_random_actions():
+    g, _ = find_case()
+    w = sample_world(g, VIEWER, random.Random(0))
+    steps = continue_turn(w, VIEWER)
+    assert all(a.action_type not in (T.END_TURN, T.ROLL, T.BUY_DEVELOPMENT_CARD) for a in steps)

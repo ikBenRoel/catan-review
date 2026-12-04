@@ -178,6 +178,7 @@ class Analysis:
                 "goal": m.get("goal", 0),
                 "words": self.match.describe_choices(i, self.viewer, options),
                 "advice": {k: v for k, v in m.get("advice", {}).items() if v["action"] in m["options"]},
+                "plans": {k: v for k, v in m.get("plans", {}).items() if k in m["options"]},
             }
 
     def save(self):
@@ -194,6 +195,7 @@ class Analysis:
                         "bits": [encode_bits(b) for b in m["bits"]],
                         "goal": m["goal"],
                         "advice": m["advice"],
+                        "plans": m.get("plans", {}),
                     }
                     for i, m in self.moments.items()
                 },
@@ -277,6 +279,7 @@ class Analysis:
             "bits": [bytearray() for _ in options],
             "goal": 0,
             "words": self.match.describe_choices(i, self.viewer, options),
+            "plans": {},  # repr(option) -> texts of the turn plan that starts with it
             "advice": {},  # bot -> {"action": repr, "by": bot that answered, "reason"}
         }
         self.moments[i] = m
@@ -370,6 +373,17 @@ class Analysis:
             m["goal"] = min(8192, len(m["bits"][0]) + extra)
             self.dirty = True
 
+    def plan(self, i, m, action):
+        """Texts of ``action`` plus the rest of the turn after it, or None when
+        it is a single step. Worked out once per option and kept."""
+        key = repr(action)
+        plans = m.setdefault("plans", {})
+        if key not in plans:
+            texts = self.match.describe_plan(i, self.viewer, action, mix(self.seed, "plan", i))
+            plans[key] = texts if len(texts) > 1 else []
+            self.dirty = True
+        return plans[key] or None
+
     def moment_report(self, i, settings):
         m = self.moments.get(i)
         if not m or m["limit"] != settings["candidates"] or not m["bits"][0]:
@@ -386,6 +400,7 @@ class Analysis:
         stderr = stderr or 0.0
         decided = rates[best] < 0.02 or rates[mine] > 0.98
         label = "Decided" if decided else analyze.label_for(loss, stderr)
+        plan = self.plan(i, m, m["options"][best])
         given = m["advice"].get(settings["bot"])
         suggested, advice = None, None
         if given:
@@ -417,6 +432,7 @@ class Analysis:
                     "played": c == mine,
                     "best": c == best,
                     "suggested": c == suggested,
+                    **({"plan": plan} if c == best and plan else {}),
                 }
                 for c in order
             ],
