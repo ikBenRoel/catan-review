@@ -79,7 +79,7 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
       <h3>View</h3>
       <Field label="Theme"><Choice value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={[["system", "System"], ["dark", "Dark"], ["light", "Light"]]} /></Field>
       <Field label="Animation"><Choice value={prefs.motion} onChange={(motion) => setPrefs({ motion })} options={[["off", "Off"], ["normal", "Normal"], ["slow", "Slow"]]} /></Field>
-      <Field label="Sound" hint="Dice and pieces; far left is off">
+      <Field label="Sound" hint="Dice and pieces">
         <input type="range" aria-label="Volume" min="0" max="1" step="0.05" value={prefs.sound ? prefs.volume : 0}
           onChange={(e) => { const v = Number(e.target.value); setPrefs(v > 0 ? { volume: v, sound: true } : { sound: false }); }}
           onPointerUp={() => play("settlement")} />
@@ -89,14 +89,12 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
       <Field label="Pause at my mistakes"><Choice value={prefs.stopAtMistake} onChange={(stopAtMistake) => setPrefs({ stopAtMistake })} options={SWITCH} /></Field>
       <Field label="Analyse a game when it opens"><Choice value={prefs.autoAnalyse} onChange={(autoAnalyse) => setPrefs({ autoAnalyse })} options={SWITCH} /></Field>
 
-      <h3>Suggestions</h3>
+      <h3>Analysis</h3>
       <Field label="Bot that suggests a move" hint={meta.bots.find((b) => b.id === draft.bot)?.hint}>
         <select aria-label="Bot" value={String(draft.bot)} onChange={(e) => set("bot")(e.target.value)}>
           {meta.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       </Field>
-
-      <h3>Analysis</h3>
       <Field label="Worlds per decision" hint={draft.method === "adaptive" ? "More only where the best move is unclear" : "The same number everywhere"}>
         <Choice value={String(draft.method)} onChange={set("method")} options={[["adaptive", "Adaptive"], ["fixed", "Fixed"]]} />
       </Field>
@@ -105,7 +103,7 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
           <Field label="Start with">{number("start", 16)}</Field>
           <Field label="Add per round">{number("step", 16)}</Field>
           <Field label="At most">{number("cap", 64)}</Field>
-          <Field label="Certainty" hint="Standard errors ahead before stopping; 2 is about 95%">{number("z", 0.5)}</Field>
+          <Field label="Certainty" hint="Standard errors ahead to stop; 2 ≈ 95%">{number("z", 0.5)}</Field>
         </>
       ) : (
         <Field label="Worlds">{number("worlds", 64)}</Field>
