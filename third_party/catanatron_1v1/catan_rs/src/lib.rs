@@ -1621,6 +1621,133 @@ pub fn eval_hybrid_vs_hybrid<'py>(
     Ok(d)
 }
 
+/// catan-review: play a review's sampled worlds out natively.
+///
+/// For every sampled world (a Python `Game`, already sampled for the reviewed
+/// player, so it never holds hidden information) and every candidate move
+/// (`(kind, value)` as `step` takes them, or None to play on from the world
+/// as it is): copy the world, play the candidate,
+/// then play the game to the end with the hybrid planner on both seats. For
+/// `strong_turns` turns after the candidate the planner uses the networks in
+/// `strong_mid` / `strong_open`; after that it plays without them. All
+/// candidates of a world share that world's random stream (`seeds`), so
+/// differences come from the move. Returns the winner seat per world and
+/// candidate, or 255 when `turn_cap` turns pass without a winner.
+#[pyfunction]
+#[pyo3(signature = (
+    py_worlds,
+    candidates,
+    seeds,
+    params,
+    open_params,
+    strong_mid=None,
+    strong_open=None,
+    strong_turns=6,
+    turn_cap=250,
+    threads=0,
+    beam_width=12,
+    max_depth=4,
+))]
+#[allow(clippy::too_many_arguments)]
+pub fn review_playouts(
+    py: Python<'_>,
+    py_worlds: Vec<Bound<'_, PyAny>>,
+    candidates: Vec<Option<(String, Bound<'_, PyAny>)>>,
+    seeds: Vec<u64>,
+    params: Vec<f32>,
+    open_params: Vec<f32>,
+    strong_mid: Option<&Bound<'_, PyAny>>,
+    strong_open: Option<&Bound<'_, PyAny>>,
+    strong_turns: u16,
+    turn_cap: u16,
+    threads: usize,
+    beam_width: usize,
+    max_depth: usize,
+) -> PyResult<Vec<Vec<u8>>> {
+    if py_worlds.len() != seeds.len() {
+        return Err(PyValueError::new_err("one seed per world"));
+    }
+    let lp = LeafParams::from_slice(&params)
+        .ok_or_else(|| PyValueError::new_err("Expected 39 params floats"))?;
+    let op = LeafParams::from_slice(&open_params)
+        .ok_or_else(|| PyValueError::new_err("Expected 39 open_params floats"))?;
+    let mid_nets = extract_nnue_list(strong_mid)?;
+    let open_nets = extract_nnue_list(strong_open)?;
+    let actions: Vec<Option<Action>> = candidates
+        .iter()
+        .map(|c| c.as_ref().map(|(kind, value)| py_to_action(kind, value)).transpose())
+        .collect::<PyResult<Vec<_>>>()?;
+    let states: Vec<ColonistState> = py_worlds
+        .iter()
+        .map(|g| sync_from_py_game(g))
+        .collect::<PyResult<Vec<_>>>()?;
+
+    let no_nets: Vec<NnueNet> = Vec::new();
+    let strong = HybridEval {
+        params: &lp,
+        open_params: &op,
+        mid_nnues: &mid_nets,
+        open_nnues: &open_nets,
+        spsa_weight: 1.0,
+        nnue_weight: if mid_nets.is_empty() { 0.0 } else { 18.0 },
+        open_spsa_weight: 0.5,
+        open_nnue_weight: if open_nets.is_empty() { 0.0 } else { 20.0 },
+        use_nnue_discard: false,
+        use_belief_robber: false,
+    };
+    let weak = HybridEval {
+        mid_nnues: &no_nets,
+        open_nnues: &no_nets,
+        nnue_weight: 0.0,
+        open_nnue_weight: 0.0,
+        ..strong
+    };
+
+    let play = |start: &ColonistState, action: Option<Action>, seed: u64| -> u8 {
+        let mut state = *start;
+        let mut rng = FastRng::new(seed);
+        if let Some(action) = action {
+            apply_action(&mut state, action, &mut rng);
+        }
+        let strong_until = state.num_turns.saturating_add(strong_turns);
+        let limit = state.num_turns.saturating_add(turn_cap);
+        let mut ticks = 0u32;
+        let mut acts = Vec::with_capacity(64);
+        while state.winner == NO_IDX && state.num_turns < limit && ticks < 20_000 {
+            acts.clear();
+            generate_actions(&state, &mut acts);
+            let a = if acts.len() == 1 {
+                acts[0]
+            } else {
+                let eval = if state.num_turns < strong_until { &strong } else { &weak };
+                choose_hybrid_action(&state, beam_width, max_depth, eval)
+            };
+            apply_action(&mut state, a, &mut rng);
+            ticks += 1;
+        }
+        state.winner
+    };
+
+    py.allow_threads(|| {
+        let run = || -> Vec<Vec<u8>> {
+            states
+                .par_iter()
+                .zip(seeds.par_iter())
+                .map(|(st, &seed)| actions.iter().map(|&a| play(st, a, seed)).collect())
+                .collect()
+        };
+        if threads == 0 {
+            Ok(run())
+        } else {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| PyValueError::new_err(e.to_string()))
+                .map(|pool| pool.install(run))
+        }
+    })
+}
+
 #[pymodule]
 fn catan_pl(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustGame>()?;
@@ -1637,5 +1764,6 @@ fn catan_pl(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(collect_selfplay_data, m)?)?;
     m.add_function(wrap_pyfunction!(collect_opening_rct_data, m)?)?;
     m.add_function(wrap_pyfunction!(eval_hybrid_vs_hybrid, m)?)?;
+    m.add_function(wrap_pyfunction!(review_playouts, m)?)?;
     Ok(())
 }

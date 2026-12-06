@@ -151,3 +151,29 @@ def test_rust_draws_dice_with_the_same_odds(played):
         counts[total - 2] += 1
     for total, count, weight in zip(range(2, 13), counts, weights):
         assert count / n == pytest.approx(weight / sum(weights), abs=0.012), total
+
+
+def test_road_counts_up_to_an_enemy_building_but_not_past_it():
+    """Printed rules: an opponent's building breaks a road, but the road up to
+    it still counts (Catanatron used to drop the last segment)."""
+    from catanatron.models.board import Board
+    from catanatron.models.player import Color
+
+    def red_length(board):
+        return board.road_lengths[Color.RED]
+
+    # RED road 3-2-1-0 ends at BLUE's settlement on 0: three roads.
+    board = Board()
+    board.build_settlement(Color.BLUE, 0, initial_build_phase=True)
+    board.build_settlement(Color.RED, 3, initial_build_phase=True)
+    for edge in [(3, 2), (2, 1), (1, 0)]:
+        board.build_road(Color.RED, edge)
+    assert red_length(board) == 3
+
+    # A second RED road 16-5-0 reaches the same building from the other side:
+    # it counts (2), but doesn't join the first one through BLUE's settlement (5).
+    board.build_settlement(Color.RED, 16, initial_build_phase=True)
+    board.build_road(Color.RED, (16, 5))
+    board.build_road(Color.RED, (5, 0))
+    assert red_length(board) == 3
+    assert sorted(len(p) for p in board.continuous_roads_by_player(Color.RED)) == [2, 3]

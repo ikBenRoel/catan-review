@@ -430,10 +430,13 @@ impl ColonistState {
                     continue;
                 }
                 let nxt = adj_nb[node][i] as usize;
-                if (opp_buildings & (1u64 << nxt)) != 0 {
-                    continue;
-                }
-                let sub = 1 + dfs(nxt, used_edges | bit, opp_buildings, adj_nb, adj_eid, deg);
+                // catan-review: a road counts up to an opponent's building
+                // (printed rules, as Catanatron with the rules patch), not past it.
+                let sub = if (opp_buildings & (1u64 << nxt)) != 0 {
+                    1
+                } else {
+                    1 + dfs(nxt, used_edges | bit, opp_buildings, adj_nb, adj_eid, deg)
+                };
                 if sub > best {
                     best = sub;
                 }

@@ -138,7 +138,8 @@ impl State {
     /// Uncoloured edges touching the player's road networks.
     pub fn buildable_edges(&self, seat: usize) -> u128 {
         let mut edges = 0u128;
-        for n in bits(self.players[seat].network() as u128) {
+        // A network can list an enemy building it was cut at; no road goes on from there.
+        for n in bits((self.players[seat].network() & !self.enemy_nodes(seat)) as u128) {
             edges |= self.map.node_edges[n];
         }
         edges & !self.road_mask

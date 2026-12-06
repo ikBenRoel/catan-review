@@ -118,10 +118,19 @@ impl State {
                 }
             }
         }
+        // {n for n in expandable_nodes if not is_enemy_node(n)}: a new set,
+        // filled in the order of the union, so its own layout
+        let enemies = self.enemy_nodes(seat);
+        let mut own = PySet::new();
+        for n in nodes.items() {
+            if enemies >> n & 1 == 0 {
+                own.add(n as u64, n);
+            }
+        }
         // for each of those nodes its edges, uncoloured ones into a set
         let mut edges = PySet::new();
         let mut taken = self.road_mask;
-        for n in nodes.items() {
+        for n in own.items() {
             for &(_, e) in &self.map.neighbors[n as usize] {
                 if taken >> e & 1 == 0 {
                     taken |= 1 << e;
