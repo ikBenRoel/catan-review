@@ -104,7 +104,12 @@ def create_app(hosts=None, public=False):
 
     @app.put("/api/settings")
     def put_settings(values: dict):
-        owner_only()
+        if public:
+            # Visitors may pick which bot suggests moves; the cost settings stay the owner's.
+            now = engine.settings
+            if {**store.clean(values, now), "bot": now["bot"]} != {**now}:
+                raise HTTPException(403, "only the bot can be changed on the public demo")
+            values = {k: v for k, v in values.items() if k == "bot"}
         return engine.change_settings(values)
 
     @app.get("/api/games")
