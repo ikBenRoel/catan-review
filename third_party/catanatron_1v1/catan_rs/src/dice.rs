@@ -98,22 +98,21 @@ impl BalancedDice {
 
     #[inline]
     pub fn reshuffle(&mut self) {
+        // catan-review: the recent-roll counts survive a reshuffle, as in
+        // catan-review's dice_controller_balanced.py (the original cleared them
+        // and could later push them below zero).
         self.counts = STANDARD_COUNTS;
         self.cards_left = 36;
-        self.recent_counts = [0; 11];
-        // Note: matches Python reshuffle_weighted_dice_deck which clears recently_rolled_count
-        // while keeping recent_rolls list untouched; if recent_rolls later pops, guard underflow.
     }
 
     /// Compute exact conditional probability weights for totals 2..=12 for `player`.
     pub fn weights_for_player(&self, player: usize) -> [f64; 11] {
         let mut counts = self.counts;
         let mut cards_left = self.cards_left;
-        let mut recent_counts = self.recent_counts;
+        let recent_counts = self.recent_counts; // kept through a reshuffle (catan-review)
         if cards_left < MIN_CARDS_BEFORE_RESHUFFLE {
             counts = STANDARD_COUNTS;
             cards_left = 36;
-            recent_counts = [0; 11];
         }
         let mut seen = self.player_seen;
         seen[player] = true;

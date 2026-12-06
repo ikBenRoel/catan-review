@@ -1,7 +1,7 @@
 """Does PeterLP123's Rust engine (catan_pl) play the same game as ours?
 
-To let the planner play whole simulated games natively (see
-experiments/mixed-playouts/BRIEF.md), its engine must follow the same rules as
+The review can play its simulated games inside catan_pl (engine "planner",
+review/planner_bridge.py), so that engine must follow the same rules as
 Catanatron with the Colonist patch: same legal moves, same results, same
 balanced dice. These tests lock that down:
 
@@ -12,6 +12,12 @@ balanced dice. These tests lock that down:
    Catanatron game (forced: dice total, drawn card, stolen card) keeps the two
    in the same position at every step, for the saved games and for random games;
 4. the balanced dice give the same chance of a 7 at every roll.
+
+Found and fixed this way (December 2026): balanced dice at a reshuffle
+(catan_pl), and three longest-road rules, now as printed in all engines:
+a road counts up to an opponent's building at either end; after a cut the
+title stays, moves to one clear longest road of 5 or more, or is set aside;
+no road is built on from an opponent's building.
 
 More random games than the test plays:
 
@@ -129,7 +135,9 @@ def rust_moves(rg):
 def differences(game, rg):
     """Fields where the two engines disagree, as {field: (python, rust)}."""
     a, b = python_view(game), rust_view(rg)
-    out = {k: (a[k], b[k]) for k in a if a[k] != b[k]}
+    out = {k: (a[k], b[k]) for k in a if a[k] != b[k] and k != "p7"}
+    if any(x is not None and abs(x - y) > 1e-5 for x, y in zip(a["p7"], b["p7"])):
+        out["p7"] = (a["p7"], b["p7"])
     if game.state.current_prompt.name in PROMPTS and game.winning_color() is None:
         pm, rm = python_moves(game), rust_moves(rg)
         if pm != rm:
@@ -179,27 +187,12 @@ def random_game(seed, max_steps=3000):
     for _ in range(max_steps):
         if g.winning_color() is not None:
             break
-        g.execute(rng.choice(g.playable_actions))
+        # sorted: the engine's order can change between processes (hash seeds)
+        g.execute(rng.choice(sorted(g.playable_actions, key=repr)))
     return generate.new_game(seed, "colonist"), list(g.state.action_records)
 
 
-# Difference found on 6 December 2026 (300 random games), to be fixed in the
-# planner engine (see experiments/mixed-playouts/BRIEF.md): at a reshuffle
-# (fewer than 13 of the 36 dice cards left, so from the 25th roll) catan_pl
-# forgets the recent rolls (dice.rs reshuffle and weights_for_player zero
-# recent_counts), as PeterLP123's original Python did; our balanced dice were
-# changed to keep them (see the patch in patches/). Every game differs from
-# then on (field "p7").
-# The other difference found then, a road ending at an opponent's building,
-# was fixed on our side: Catanatron now counts it, as catan_pl does.
-KNOWN = {"p7"}
-KNOWN_REASON = "known difference: balanced dice at a reshuffle (see KNOWN)"
-
-
-def only_known(result):
-    """True when a lockstep result is None or its first difference is one
-    of the known ones (everything before it matched)."""
-    return result is None or set(result[2]) <= KNOWN
+# ------------------------------------------------------------------ tests
 
 
 def _saved(name):
@@ -208,17 +201,15 @@ def _saved(name):
 
 @pytest.mark.parametrize("name", SAVED)
 def test_copy_shows_the_same_position(name):
-    """Apart from the known differences; once they are fixed, drop ``- KNOWN``."""
     saved = _saved(name)
     g = generate.new_game(saved["seed"], saved["mode"])
     for n, rec in enumerate(saved["records"]):
         if n % 7 == 0:
             diff = differences(g, _rust(g))
-            assert not set(diff) - KNOWN, (n, diff)
+            assert not diff, (n, diff)
         g.execute(rec.action, validate_action=False, action_record=rec)
 
 
-@pytest.mark.xfail(strict=True, reason=KNOWN_REASON)
 @pytest.mark.parametrize("name", SAVED)
 def test_saved_game_replays_in_lockstep(name):
     saved = _saved(name)
@@ -226,29 +217,10 @@ def test_saved_game_replays_in_lockstep(name):
     assert lockstep(g, saved["records"]) is None
 
 
-@pytest.mark.xfail(strict=True, reason=KNOWN_REASON)
 @pytest.mark.parametrize("seed", range(20))
 def test_random_game_replays_in_lockstep(seed):
     g, records = random_game(10_000 + seed)
     assert lockstep(g, records) is None
-
-
-# What already matches: up to the first known difference, everything does
-# (position, legal moves, results). These must keep passing while the known
-# differences are fixed; remove them once the tests above pass.
-@pytest.mark.parametrize("name", SAVED)
-def test_saved_game_matches_up_to_a_known_difference(name):
-    saved = _saved(name)
-    g = generate.new_game(saved["seed"], saved["mode"])
-    result = lockstep(g, saved["records"])
-    assert only_known(result), result
-
-
-@pytest.mark.parametrize("seed", range(20))
-def test_random_game_matches_up_to_a_known_difference(seed):
-    g, records = random_game(10_000 + seed)
-    result = lockstep(g, records)
-    assert only_known(result), result
 
 
 if __name__ == "__main__":
@@ -259,6 +231,6 @@ if __name__ == "__main__":
         result = lockstep(g, records)
         if result:
             bad += 1
-            if bad <= 10 or not only_known(result):
-                print(seed, "known" if only_known(result) else "NEW", result)
+            if bad <= 10:
+                print(seed, result)
     print(f"{n - bad}/{n} random games in lockstep")

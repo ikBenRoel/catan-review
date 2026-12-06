@@ -8,9 +8,9 @@ These tests are skipped until that engine exists. They check:
 2. no information leak: two games that look the same to the viewer give the
    same results (as tests/test_no_leak.py does for the other engines);
 3. the win chances agree, within simulation noise, with the reference: the
-   same planner driven move by move from Python on Catanatron
-   (``reference_wins``), which is what experiments/mixed-playouts measured as
-   ``spsa:250``;
+   same planner (without its networks, ``strong_turns=0``) driven move by move
+   from Python on Catanatron (``reference_wins``), which is what
+   experiments/mixed-playouts measured as ``spsa:250``;
 4. it is fast enough to be worth it.
 
 The agreement test plays about 1,800 games in Python (some minutes), so it
@@ -113,13 +113,13 @@ def test_no_leak():
 
 
 def test_fast_enough():
-    """At least 100 simulated games a second on 8 threads (the Python loop
-    does about 5 a second per core)."""
+    """With v2 for the first turns: at least 40 simulated games a second on 8
+    threads (the same mix in the Python loop: about 2 a second per core)."""
     game, _, cands = positions()[1]
     t0 = time.perf_counter()
     analyze.estimate(game, VIEWER, cands, 128, random.Random(1), workers=8, engine="planner")
     games = 128 * len(cands)
-    assert games / (time.perf_counter() - t0) >= 100
+    assert games / (time.perf_counter() - t0) >= 40
 
 
 @pytest.mark.skipif(not os.environ.get("RUN_SLOW"), reason="slow: set RUN_SLOW=1")
@@ -128,9 +128,14 @@ def test_agrees_with_the_reference_within_noise():
     statistically: per candidate within 3 standard errors (plus 0.03 for the
     card counter, which the reference recomputes every move from the log and
     native play updates move by move)."""
+    import planner_bridge
+
     n = 200
     for game, _, cands in positions()[:3]:
-        native = analyze.estimate(game, VIEWER, cands, n, random.Random(11), workers=8, engine="planner")
+        seeds = [random.Random(f"native-{k}").getrandbits(64) for k in range(n)]
+        worlds = [sample_world(game, VIEWER, random.Random(s)) for s in seeds]
+        won = planner_bridge.wins(worlds, VIEWER, cands, seeds, analyze.PLAYOUT_TURN_CAP, 8, strong_turns=0)
+        native = {c: sum(r[i] for r in won) / n for i, c in enumerate(cands)}
         seeds = [random.Random(f"ref-{k}").getrandbits(64) for k in range(n)]
         for c in cands:
             ref = reference_wins(game, c, seeds)

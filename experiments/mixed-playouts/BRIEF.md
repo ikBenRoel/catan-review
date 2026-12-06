@@ -1,5 +1,11 @@
 # Brief: native planner playouts
 
+**Status (6 Dec 2026): done.** Engine `"planner"` (`review/planner_bridge.py`,
+`catan_pl.review_playouts`); the rule differences below are fixed in all
+engines (lockstep 2000/2000 random games); `test_planner_playout.py` passes,
+the slow test included. The planner is the default engine wherever it is built
+(1 vs 1 games; others fall back to the value bot). Kept below as written.
+
 ## Goal
 
 Let the review's simulated games be played by PeterLP123's planner instead of

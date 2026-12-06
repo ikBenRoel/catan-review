@@ -379,15 +379,25 @@ impl State {
                     .max()
                     .unwrap();
                 *self.road_length_entry(other) = longest;
-                // As in Catanatron: the first of the longest takes the title,
-                // however short that road is.
-                let mut best = self.road_lengths.as_slice()[0];
-                for &entry in &self.road_lengths.as_slice()[1..] {
-                    if entry.1 > best.1 {
-                        best = entry;
+                // As in Catanatron's longest_road_after_cut (printed rules): the
+                // holder keeps it at 5 or more if no road is longer; else the one
+                // longest road of 5 or more takes it; else nobody holds it.
+                let entries = self.road_lengths.as_slice();
+                let longest = entries.iter().map(|e| e.1).max().unwrap_or(0);
+                let held = entries.iter().find(|e| e.0 == self.road_color).map(|e| e.1);
+                match held {
+                    Some(len) if len >= 5 && len >= longest => self.road_length = len,
+                    _ => {
+                        let mut leaders = entries.iter().filter(|e| e.1 == longest);
+                        let first = leaders.next().map(|e| e.0);
+                        let tied = leaders.next().is_some();
+                        self.road_color = match first {
+                            Some(seat) if longest >= 5 && !tied => seat,
+                            _ => NONE,
+                        };
+                        self.road_length = longest;
                     }
                 }
-                (self.road_color, self.road_length) = best;
             } else if count == 1 {
                 if let Some(i) = self.component_of(other, node) {
                     self.players[other].components.as_mut_slice()[i] &= !(1 << node);
@@ -438,9 +448,23 @@ impl State {
             }
             best
         }
-        let roads = self.players[seat].roads;
+        let all_roads = self.players[seat].roads;
         let enemies = self.enemy_nodes(seat);
-        bits(nodes as u128).map(|n| trail(self, n, roads, enemies)).max().unwrap_or(0)
+        // Only this component's roads; a road may end at an enemy building on
+        // both sides: start there too.
+        let mut roads = 0u128;
+        let mut starts = nodes;
+        for n in bits(nodes as u128) {
+            for &(next, edge) in &self.map.neighbors[n] {
+                if all_roads >> edge & 1 == 1 {
+                    roads |= 1 << edge;
+                    if enemies >> next & 1 == 1 {
+                        starts |= 1 << next;
+                    }
+                }
+            }
+        }
+        bits(starts as u128).map(|n| trail(self, n, roads, enemies)).max().unwrap_or(0)
     }
 
     fn road_length_entry(&mut self, seat: usize) -> &mut i16 {
@@ -505,13 +529,16 @@ impl State {
             self.players[seat as usize].longest_road_length = length;
         }
         let holder = self.road_color;
-        if holder == NONE || holder == previous {
+        if holder == previous {
             return;
         }
-        let p = &mut self.players[holder as usize];
-        p.has_road = true;
-        p.vps += 2;
-        p.actual_vps += 2;
+        // After a cut nobody may hold it (see cut_roads).
+        if holder != NONE {
+            let p = &mut self.players[holder as usize];
+            p.has_road = true;
+            p.vps += 2;
+            p.actual_vps += 2;
+        }
         if previous != NONE {
             let p = &mut self.players[previous as usize];
             p.has_road = false;

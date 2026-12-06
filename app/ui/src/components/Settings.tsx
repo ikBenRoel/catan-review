@@ -29,6 +29,7 @@ function Choice<T extends string | number | boolean>({ value, options, onChange 
 }
 
 const SWITCH: [boolean, string][] = [[true, "On"], [false, "Off"]];
+const ENGINE_NAMES: Record<string, string> = { rust: "Rust", python: "Python", planner: "Planner (1 vs 1)" };
 
 interface Props {
   meta: Meta;
@@ -113,8 +114,8 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
         <Field label="Worlds per point of the line" hint="More is steadier and slower">{number("curveWorlds", 32)}</Field>
 
         <Field label="Threads" hint={`This machine has ${meta.cores}`}>{number("threads")}</Field>
-        <Field label="Engine" hint="Rust is far faster; Python is the reference">
-          <Choice value={String(draft.engine)} onChange={set("engine")} options={meta.engines.map((e) => [e, e === "rust" ? "Rust" : "Python"] as [string, string])} />
+        <Field label="Engine" hint="Who plays the simulated games: the value bot (Rust fast, Python the reference) or the much stronger planner, 1 vs 1 only">
+          <Choice value={String(draft.engine)} onChange={set("engine")} options={meta.engines.map((e) => [e, ENGINE_NAMES[e] ?? e] as [string, string])} />
         </Field>
         <Field label="Seed" hint="Which hidden worlds are drawn">{number("seed")}</Field>
         <Field label="This game's results" hint="Throw them away and simulate again">

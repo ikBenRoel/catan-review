@@ -12,7 +12,13 @@ from . import APP
 DATA = os.environ.get("CATAN_DATA") or os.path.join(APP, "data")
 PATH = os.path.join(DATA, "settings.json")
 CORES = os.cpu_count() or 1
+import planner_bridge  # noqa: E402
+
 ENGINES = ["rust", "python"] if analyze.default_engine() == "rust" else ["python"]
+if planner_bridge.available():
+    # Default: PeterLP123's planner plays the simulations; other games than
+    # 1 vs 1 fall back to the value bot.
+    ENGINES.insert(0, "planner")
 
 DEFAULTS = {
     "method": "adaptive",  # adaptive | fixed

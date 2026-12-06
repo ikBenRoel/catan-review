@@ -72,6 +72,8 @@ def test_sampled_worlds_ignore_hidden_info():
 def test_review_is_identical(engine):
     if engine == "rust":
         pytest.importorskip("catan_rs")
+    if engine == "planner":
+        pytest.skip("1 vs 1 only: tests/test_planner_playout.py::test_no_leak checks it")
     g = midgame(3, 120)
     twin = other_truth(g)
     played = g.playable_actions[0]
