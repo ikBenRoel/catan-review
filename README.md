@@ -58,8 +58,16 @@ games, both colors on the same maps (`experiments/bot-onderzoek/colonist_match.p
 
 Rollout 128, AlphaBeta, the value bot and the contender can be chosen too; they
 were not measured under these rules. This says how strong a bot is against the
-value bot, not against people. The win chances of a review still come from games
-the value bot plays out, so they can disagree with a suggestion.
+value bot, not against people. With the Rust or Python engine the win chances come from games the value bot
+plays out, so they can disagree with a suggestion.
+
+The planner also plays the simulated games themselves, by default when it is
+built: engine "Planner (1 vs 1)" under Advanced (`review/planner_bridge.py`). For 6 turns after the
+move under review both seats play PeterLP123 v2, then the planner without its
+networks, all inside the Rust engine. Over 4 games this chose the same opening
+spot as v2 for the whole game in 7 of 8 and never a clearly worse one; the value
+bot did in 4 of 8 (`experiments/mixed-playouts/`). It is about 20 times slower
+than the Rust value bot. Games that aren't 1 vs 1 fall back to the value bot.
 
 The PeterLP123 bot is GPL-3.0-or-later code by Peter Prendergast, see
 `third_party/catanatron_1v1/NOTICE.md`. Build it once with

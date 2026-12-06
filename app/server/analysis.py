@@ -33,7 +33,7 @@ SAVED = os.path.join(DATA, "analysis")
 COARSE = 48  # first pass over the whole line
 # Bump when the win estimates change (candidate pool, playout streams, steal
 # draws...): analyses of another version get a new file, the old file stays.
-ENGINE_VERSION = 3  # 2: night E12 pool, E15 dice/steal streams, E16 steal draws; 3: E17 planner vote, fresh opponent dev cards
+ENGINE_VERSION = 4  # 2: night E12 pool, E15 dice/steal streams, E16 steal draws; 3: E17 planner vote, fresh opponent dev cards; 4: longest road as printed
 PLAN_VERSION = 7  # bump when the plan logic changes: saved plans of other versions are dropped on load
 
 
@@ -67,6 +67,22 @@ def position_world(game, viewer, seed):
 def play_positions(games, viewer, seeds, engine, threads):
     """For each (game, seed): does ``viewer`` win from this position?"""
     worlds = [position_world(g, viewer, s) for g, s in zip(games, seeds)]
+    if engine == "planner":
+        import planner_bridge
+
+        if worlds and planner_bridge.supports(worlds[0]):
+            won = [False] * len(worlds)
+            todo = [n for n, w in enumerate(worlds) if w.winning_color() is None]
+            for n, w in enumerate(worlds):
+                if w.winning_color() is not None:
+                    won[n] = w.winning_color() == viewer
+            if todo:
+                results = planner_bridge.wins([worlds[n] for n in todo], viewer, [None],
+                                              [seeds[n] for n in todo], analyze.PLAYOUT_TURN_CAP, threads)
+                for n, result in zip(todo, results):
+                    won[n] = result[0]
+            return won
+        engine = analyze.default_engine()  # 1 vs 1 only
     if engine == "python":
         return [analyze.playout(w) == viewer for w in worlds]
 

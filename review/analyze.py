@@ -352,9 +352,11 @@ def _one_world(args):
 
 _pool = None
 
-# Who plays the sampled worlds out: Catanatron, or its Rust port (rust/,
-# built with `python rust/build.py`). Worlds are sampled in Python either way.
-ENGINES = ("python", "rust")
+# Who plays the sampled worlds out: Catanatron's value bot in Python or in its
+# Rust port (rust/, built with `python rust/build.py`), or PeterLP123's planner
+# inside catan_pl (planner_bridge.py; 1 vs 1 only). Worlds are sampled in
+# Python either way.
+ENGINES = ("python", "rust", "planner")
 
 
 def default_engine():
@@ -369,7 +371,17 @@ def estimate(game, viewer, candidates, n_worlds, rng, workers=1, return_worlds=F
     if engine not in ENGINES:
         raise ValueError(f"unknown engine {engine!r}")
     jobs = [(game, viewer, candidates, rng.getrandbits(64)) for _ in range(n_worlds)]
-    if engine == "rust":
+    if engine == "planner":
+        import planner_bridge
+
+        if not planner_bridge.supports(game):
+            # 1 vs 1 only: other games are played out by the value bot.
+            return estimate(game, viewer, candidates, n_worlds, rng, workers, return_worlds,
+                            "rust" if default_engine() == "rust" else "python")
+        seeds = [job[3] for job in jobs]
+        worlds = (sample_world(game, viewer, random.Random(seed)) for seed in seeds)
+        results = planner_bridge.wins(worlds, viewer, candidates, seeds, PLAYOUT_TURN_CAP, workers)
+    elif engine == "rust":
         import rust_bridge  # only needed, and only built, for this engine
 
         seeds = [job[3] for job in jobs]

@@ -364,8 +364,11 @@ def main():
     ap.add_argument("--viewer", default="RED", help="color of the player to review")
     ap.add_argument("--analysis-seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--engine", choices=analyze.ENGINES, default=analyze.default_engine(),
-                    help="who plays the simulated games (default: rust when built)")
+    import planner_bridge
+    ap.add_argument("--engine", choices=analyze.ENGINES,
+                    default="planner" if planner_bridge.available() else analyze.default_engine(),
+                    help="who plays the simulated games (default: the planner when built, 1 vs 1; "
+                         "other games the value bot)")
     ap.add_argument("--name", default=None)
     ap.add_argument("--out", default="review.json")
     ap.add_argument("--checkpoint", default=None, help="file to save progress in, for restarts")

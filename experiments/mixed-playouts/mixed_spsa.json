@@ -1,0 +1,451 @@
+{
+ "args": {
+  "game": "colonist_200",
+  "review": "colonist-200",
+  "worlds": 64,
+  "decisions": 12,
+  "settings": "spsa:250",
+  "workers": 16,
+  "out": "C:/Users/roelb/catan-review/experiments/mixed-playouts/mixed_spsa.json"
+ },
+ "results": [
+  {
+   "index": 0,
+   "turn": 0,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=28)",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=28)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=8)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=18)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=4)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=9)"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.078,
+      0.688,
+      0.172,
+      0.516,
+      0.516
+     ],
+     "best": 1,
+     "loss": 0.609,
+     "stderr": 0.069,
+     "label": "Blunder",
+     "clear_best": true,
+     "cpu_seconds_per_playout": 0.203,
+     "wall_seconds": 8.0,
+     "raw": [
+      "0001000000000000100000000000000010000000000100000010000000000000",
+      "0011011101101111110111111110111101111110110100001100011001111101",
+      "0000001011000010111000000001001000000000000000010010000000000000",
+      "1110110010111000101000000110001111111000101001110001111101100100",
+      "1101001010111000101101100010010001010111000101110001011111011010"
+     ]
+    }
+   }
+  },
+  {
+   "index": 6,
+   "turn": 2,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=4)",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=4)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=14)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=21)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=15)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=0)"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.047,
+      0.047,
+      0.0,
+      0.0,
+      0.031
+     ],
+     "best": 0,
+     "loss": 0.0,
+     "stderr": 0.0,
+     "label": "Best",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.137,
+     "wall_seconds": 3.0,
+     "raw": [
+      "1000000000000000000000000000000000000100000000000000000000010000",
+      "0000000000010000000000000000000100000000000000000010000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000010000000000000000000100000000000000000000000000000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 15,
+   "turn": 4,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(3, 12))",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(3, 12))",
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(28, 29))",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(2, 3))",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(4, 15))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.125,
+      0.125,
+      0.141,
+      0.125,
+      0.062
+     ],
+     "best": 2,
+     "loss": 0.016,
+     "stderr": 0.057,
+     "label": "Good",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.192,
+     "wall_seconds": 4.2,
+     "raw": [
+      "0001100000000000111000000000000000000000000110000000100000000000",
+      "0001100000000000111000000000000000000000000110000000100000000000",
+      "0001001000000000001000100000000100010100000000000000001000010000",
+      "0000000000000010000000000101000100100001000000000000001000000100",
+      "0000000000000000001010000000000000000001000000010000000000000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 29,
+   "turn": 10,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(11, 12))",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(11, 12))",
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(12, 13))",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(28, 29))",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(2, 3))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.125,
+      0.203,
+      0.141,
+      0.125,
+      0.156
+     ],
+     "best": 1,
+     "loss": 0.078,
+     "stderr": 0.06,
+     "label": "Inaccuracy",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.217,
+     "wall_seconds": 4.9,
+     "raw": [
+      "0000100000000000100010000000000000100000010000000000010001010000",
+      "0110110001000000000000000010010000100110000000100000000011000000",
+      "1000000010000001000000000001010000001000001001000010000000000000",
+      "0010100000100000010000000000000000100000010010000000001000000000",
+      "0010100001000000010000000100000000100000000000010010010001000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 139,
+   "turn": 50,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(1, 2))",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(1, 2))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WHEAT'))",
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WOOD'))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'BRICK'))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.094,
+      0.047,
+      0.047,
+      0.047,
+      0.016
+     ],
+     "best": 0,
+     "loss": 0.0,
+     "stderr": 0.0,
+     "label": "Best",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.113,
+     "wall_seconds": 2.5,
+     "raw": [
+      "0000011001000000000001000000000000000000000001010000000000000000",
+      "0000000100000000000000000000000000000000000001000000000000010000",
+      "0000010000100000000000000010000000000000000000000000000000000000",
+      "0000010000000000000000000010000000000010000000000000000000000000",
+      "0000000000000000000000000000000000010000000000000000000000000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 140,
+   "turn": 50,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(0, 1))",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(0, 1))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WHEAT'))",
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WOOD'))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'BRICK'))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.047,
+      0.031,
+      0.062,
+      0.078,
+      0.031
+     ],
+     "best": 3,
+     "loss": 0.031,
+     "stderr": 0.038,
+     "label": "Good",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.115,
+     "wall_seconds": 2.5,
+     "raw": [
+      "0000000000110000100000000000000000000000000000000000000000000000",
+      "0000000000000000100000000000000000000000000000000000010000000000",
+      "0000000000010000100000000000000000000000000001000000010000000000",
+      "0000000001010000000000100000000000000000000001000000001000000000",
+      "0000000000010000000000000000000000000000000000000000000100000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 145,
+   "turn": 52,
+   "played": "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WHEAT'))",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WOOD'))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WHEAT'))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'SHEEP'))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'BRICK'))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.078,
+      0.062,
+      0.031,
+      0.078,
+      0.047
+     ],
+     "best": 0,
+     "loss": 0.047,
+     "stderr": 0.041,
+     "label": "Good",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.121,
+     "wall_seconds": 2.6,
+     "raw": [
+      "1000000000000000000000000000100001000000010000000000100000000000",
+      "1000000000000000000000000000100000000000010000000000100000000000",
+      "0010000001000000000000000000000000000000000000000000000000000000",
+      "0000001000000000000000000000000000000010010000001000100000000000",
+      "1000000000000000000000000000000000000000010000000000100000000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 146,
+   "turn": 52,
+   "played": "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.BUY_DEVELOPMENT_CARD, value=None)",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WOOD'))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.031,
+      0.062,
+      0.062
+     ],
+     "best": 1,
+     "loss": 0.031,
+     "stderr": 0.038,
+     "label": "Good",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.114,
+     "wall_seconds": 1.6,
+     "raw": [
+      "0000000010000000000100000000000000000000000000000000000000000000",
+      "0000000000000000000001100000000000000001000000010000000000000000",
+      "0000000010000000000000000000000000001000001000000000000000000010"
+     ]
+    }
+   }
+  },
+  {
+   "index": 156,
+   "turn": 56,
+   "played": "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'BRICK'))",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'BRICK'))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('SHEEP', 'SHEEP', 'SHEEP', None, 'WHEAT'))",
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.BUY_DEVELOPMENT_CARD, value=None)",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WHEAT'))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.016,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "best": 0,
+     "loss": 0.0,
+     "stderr": 0.0,
+     "label": "Decided",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.087,
+     "wall_seconds": 1.9,
+     "raw": [
+      "0000000000000000000000000000000001000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 157,
+   "turn": 56,
+   "played": "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('SHEEP', 'SHEEP', 'SHEEP', None, 'WHEAT'))",
+    "Action(color=C.RED, action_type=AT.BUY_DEVELOPMENT_CARD, value=None)",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'WOOD'))",
+    "Action(color=C.RED, action_type=AT.MARITIME_TRADE, value=('ORE', 'ORE', 'ORE', None, 'SHEEP'))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "best": 0,
+     "loss": 0.0,
+     "stderr": 0.0,
+     "label": "Decided",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.084,
+     "wall_seconds": 1.8,
+     "raw": [
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 180,
+   "turn": 62,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(4, 15))",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(4, 15))",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(13, 14))",
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.BUILD_SETTLEMENT, value=1)",
+    "Action(color=C.RED, action_type=AT.BUILD_ROAD, value=(10, 11))"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "best": 0,
+     "loss": 0.0,
+     "stderr": 0.0,
+     "label": "Decided",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.075,
+     "wall_seconds": 1.6,
+     "raw": [
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000"
+     ]
+    }
+   }
+  },
+  {
+   "index": 190,
+   "turn": 66,
+   "played": "Action(color=C.RED, action_type=AT.BUILD_CITY, value=12)",
+   "candidates": [
+    "Action(color=C.RED, action_type=AT.BUILD_CITY, value=12)",
+    "Action(color=C.RED, action_type=AT.END_TURN, value=None)",
+    "Action(color=C.RED, action_type=AT.BUY_DEVELOPMENT_CARD, value=None)",
+    "Action(color=C.RED, action_type=AT.BUILD_CITY, value=1)",
+    "Action(color=C.RED, action_type=AT.BUILD_CITY, value=28)"
+   ],
+   "settings": {
+    "spsa:250": {
+     "rates": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "best": 0,
+     "loss": 0.0,
+     "stderr": 0.0,
+     "label": "Decided",
+     "clear_best": false,
+     "cpu_seconds_per_playout": 0.091,
+     "wall_seconds": 2.0,
+     "raw": [
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "0000000000000000000000000000000000000000000000000000000000000000"
+     ]
+    }
+   }
+  }
+ ]
+}

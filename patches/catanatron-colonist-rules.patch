@@ -65,6 +65,87 @@ index cd0a6d9..1474aef 100644
              return True
  
      return False
+diff --git a/catanatron/catanatron/models/board.py b/catanatron/catanatron/models/board.py
+index a66cc11..76b462c 100644
+--- a/catanatron/catanatron/models/board.py
++++ b/catanatron/catanatron/models/board.py
+@@ -140,8 +140,8 @@ class Board:
+                             for component in self.connected_components[edge_color]
+                         ]
+                     )
+-                    self.road_color, self.road_length = max(
+-                        self.road_lengths.items(), key=lambda e: e[1]
++                    self.road_color, self.road_length = longest_road_after_cut(
++                        self.road_color, self.road_lengths
+                     )
+                 elif len(edges) == 1:
+                     # Endpoint blocked: remove node_id from opponent's component
+@@ -263,6 +263,8 @@ class Board:
+         # We can take advantage of that.
+         expandable_nodes = set()
+         expandable_nodes = expandable_nodes.union(*self.connected_components[color])
++        # A network can list an enemy building it was cut at; no road goes on from there.
++        expandable_nodes = {n for n in expandable_nodes if not self.is_enemy_node(n, color)}
+ 
+         candidate_edges = self.buildable_subgraph.edges(expandable_nodes)
+         for edge in candidate_edges:
+@@ -352,15 +354,43 @@ class Board:
+         return self.get_edge_color(edge) == color
+ 
+ 
++def longest_road_after_cut(holder, road_lengths):
++    """Who holds Longest Road after a road was cut, by the printed rules: the
++    holder keeps it while their road is still 5 or more and no one's is
++    longer; otherwise it goes to the one longest road of 5 or more; otherwise
++    (shorter, or a tie) nobody holds it. Returns (holder, length a new road
++    must beat): with no holder, a new holder must beat every road."""
++    longest = max(road_lengths.values(), default=0)
++    if holder is not None and road_lengths[holder] >= 5 and road_lengths[holder] >= longest:
++        return holder, road_lengths[holder]
++    leaders = [c for c, length in road_lengths.items() if length == longest]
++    if longest >= 5 and len(leaders) == 1:
++        return leaders[0], longest
++    return None, longest
++
++
+ def longest_acyclic_path(board: Board, node_set: Set[int], color: Color):
++    # A road may end at an enemy building on both sides: start there too.
++    starts = set(node_set)
++    for node in node_set:
++        for neighbor_node in STATIC_GRAPH.neighbors(node):
++            if board.is_enemy_node(neighbor_node, color) and board.is_friendly_road(
++                tuple(sorted((node, neighbor_node))), color
++            ):
++                starts.add(neighbor_node)
+     paths = []
+-    for start_node in node_set:
++    for start_node in sorted(starts):
+         # do DFS when reach leaf node, stop and add to paths
+         paths_from_this_node = []
+         agenda: List[Tuple[int, Any]] = [(start_node, [])]
+         while len(agenda) > 0:
+             node, path_thus_far = agenda.pop()
+ 
++            # A road counts up to an enemy building, but doesn't go past it.
++            if path_thus_far and board.is_enemy_node(node, color):
++                paths_from_this_node.append(path_thus_far)
++                continue
++
+             able_to_navigate = False
+             for neighbor_node in STATIC_GRAPH.neighbors(node):
+                 edge = tuple(sorted((node, neighbor_node)))
+@@ -368,9 +398,8 @@ def longest_acyclic_path(board: Board, node_set: Set[int], color: Color):
+                 # Must travel on a friendly road.
+                 if not board.is_friendly_road(edge, color):
+                     continue
+-
+-                # Can't expand past an enemy node.
+-                if board.is_enemy_node(neighbor_node, color):
++                # From an enemy building, only into this component.
++                if node not in node_set and neighbor_node not in node_set:
+                     continue
+ 
+                 if edge not in path_thus_far:
 diff --git a/catanatron/catanatron/models/dice_controller_balanced.py b/catanatron/catanatron/models/dice_controller_balanced.py
 new file mode 100644
 index 0000000..9a374c8
@@ -471,3 +552,32 @@ index d48d11d..d36e4f9 100644
  
          state_copy.board = self.board.copy()
  
+diff --git a/catanatron/catanatron/state_functions.py b/catanatron/catanatron/state_functions.py
+index e5a444c..63c8ae7 100644
+--- a/catanatron/catanatron/state_functions.py
++++ b/catanatron/catanatron/state_functions.py
+@@ -27,15 +27,17 @@ def maintain_longest_road(state: State, previous_road_color, road_color, road_le
+         key = player_key(state, color)
+         state.player_state[f"{key}_LONGEST_ROAD_LENGTH"] = length
+ 
+-    # If road_color is not set or is the same as before, do nothing.
+-    if road_color is None or (previous_road_color == road_color):
++    # If the holder is the same as before, do nothing.
++    if previous_road_color == road_color:
+         return
+ 
+-    # Set new longest road player and unset previous if any.
+-    winner_key = player_key(state, road_color)
+-    state.player_state[f"{winner_key}_HAS_ROAD"] = True
+-    state.player_state[f"{winner_key}_VICTORY_POINTS"] += 2
+-    state.player_state[f"{winner_key}_ACTUAL_VICTORY_POINTS"] += 2
++    # Set new longest road player (none after a cut that leaves no clear
++    # longest road of 5 or more) and unset previous if any.
++    if road_color is not None:
++        winner_key = player_key(state, road_color)
++        state.player_state[f"{winner_key}_HAS_ROAD"] = True
++        state.player_state[f"{winner_key}_VICTORY_POINTS"] += 2
++        state.player_state[f"{winner_key}_ACTUAL_VICTORY_POINTS"] += 2
+     if previous_road_color is not None:
+         loser_key = player_key(state, previous_road_color)
+         state.player_state[f"{loser_key}_HAS_ROAD"] = False
