@@ -1,13 +1,13 @@
 import type { Label, Position, Resource } from "./types";
 
-export const PLAYER: Record<string, string> = { RED: "#d2453a", BLUE: "#3768cf", WHITE: "#f4f2ea", ORANGE: "#ea8a25" };
+export const PLAYER: Record<string, string> = { RED: "#E8604D", BLUE: "#5A8EE6", WHITE: "#EDEDED", ORANGE: "#DF9A2E" };
 export const RESOURCES: Resource[] = ["WOOD", "BRICK", "SHEEP", "WHEAT", "ORE"];
 export const RES: Record<Resource, { name: string; fill: string; ink: string }> = {
-  WOOD: { name: "Lumber", fill: "#3f7a3a", ink: "#2c5a28" },
-  BRICK: { name: "Brick", fill: "#b5573a", ink: "#8a3f27" },
-  SHEEP: { name: "Wool", fill: "#6f9e3a", ink: "#527a28" },
-  WHEAT: { name: "Grain", fill: "#c4951f", ink: "#9a7414" },
-  ORE: { name: "Ore", fill: "#6c767d", ink: "#50585e" },
+  WOOD: { name: "Lumber", fill: "#3E7D4A", ink: "#2c5a28" },
+  BRICK: { name: "Brick", fill: "#C46A3C", ink: "#8a3f27" },
+  SHEEP: { name: "Wool", fill: "#5C8F3E", ink: "#527a28" },
+  WHEAT: { name: "Grain", fill: "#B58A12", ink: "#9a7414" },
+  ORE: { name: "Ore", fill: "#6B7482", ink: "#50585e" },
 };
 export const LABELS: Label[] = ["Best", "Good", "Inaccuracy", "Mistake", "Blunder"];
 

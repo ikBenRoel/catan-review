@@ -5,19 +5,19 @@ import { Mark } from "./Mark";
 
 const S = 50;
 
-/** Tile colours as in the artifact. */
+/** Terrain colours of the Harbor board. */
 export const LAND: Record<string, string> = {
-  WOOD: "#3f7a3a",
-  BRICK: "#b5573a",
-  SHEEP: "#93c15a",
-  WHEAT: "#e2b33c",
-  ORE: "#8a949b",
-  DESERT: "#d9c48f",
+  WOOD: "#3E7D4A",
+  BRICK: "#C46A3C",
+  SHEEP: "#8DC26B",
+  WHEAT: "#E7C24A",
+  ORE: "#8C93A0",
+  DESERT: "#D9C89A",
 };
 const SAND = "var(--sand)";
-const TOKEN = "#f7efd9";
-const INK = "#1d2326";
-const HOT = "#c0302a";
+const TOKEN = "#F7F1E1";
+const INK = "#0F1B24";
+const HOT = "#B3261E";
 const ROPE = "#f3e7c4";
 
 const hex = (x: number, y: number, r: number) =>
@@ -44,7 +44,7 @@ const Land = memo(function Land({ board }: { board: BoardData }) {
             {t.num && (
               <>
                 <circle cx={x} cy={y} r={S * 0.33} fill={TOKEN} stroke="rgba(0,0,0,.25)" />
-                <text x={x} y={y + 4} textAnchor="middle" fontFamily="Bricolage Grotesque, sans-serif" fontWeight="800" fontSize={S * 0.36} fill={ink}>{t.num}</text>
+                <text x={x} y={y + 4} textAnchor="middle" fontFamily="Bricolage Grotesque, sans-serif" fontWeight="700" fontSize={S * 0.36} fill={ink}>{t.num}</text>
                 {Array.from({ length: pips }, (_, k) => <circle key={k} cx={x + (k - (pips - 1) / 2) * 5} cy={y + S * 0.19} r="1.7" fill={ink} />)}
               </>
             )}
@@ -61,7 +61,7 @@ const Land = memo(function Land({ board }: { board: BoardData }) {
               return <line key={id} x1={px + (nx - px) * 0.25} y1={py + (ny - py) * 0.25} x2={px + (nx - px) * 0.82} y2={py + (ny - py) * 0.82} stroke={ROPE} strokeWidth="4" strokeLinecap="round" />;
             })}
             <circle cx={px} cy={py} r={S * 0.3} fill={p.res ? LAND[p.res] : TOKEN} stroke={ROPE} strokeWidth="2" />
-            <text x={px} y={py + 4} textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="11" fill={p.res ? "#fff" : INK}>{p.res ? "2:1" : "3:1"}</text>
+            <text x={px} y={py + 4} textAnchor="middle" fontFamily="Bricolage Grotesque, sans-serif" fontWeight="600" fontSize="11" fill={p.res ? "#fff" : INK}>{p.res ? "2:1" : "3:1"}</text>
           </g>
         );
       })}
@@ -88,8 +88,8 @@ function Step({ x, y, n, unit }: { x: number; y: number; n: number; unit: number
   const f = Math.max(10.5, 9.5 / unit);
   return (
     <g pointerEvents="none">
-      <circle cx={x} cy={y} r={f * 0.72} fill="var(--Best)" stroke="#fff" strokeWidth="1.5" />
-      <text x={x} y={y + f * 0.34} textAnchor="middle" fontSize={f} fontFamily="Inter, sans-serif" fontWeight="700" fill="#fff">{n}</text>
+      <circle cx={x} cy={y} r={f * 0.72} fill="var(--Best)" stroke="#0F1B24" strokeWidth="1.5" />
+      <text x={x} y={y + f * 0.34} textAnchor="middle" fontSize={f} fontFamily="Bricolage Grotesque, sans-serif" fontWeight="700" fill="#0F1B24">{n}</text>
     </g>
   );
 }
@@ -118,7 +118,7 @@ function Spot({ board, target, kind, dashed, badge, later, unit = 1, lifted }: {
 
 const same = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
-const SETTLEMENT = "M-7 7 V-1 L0 -8 L7 -1 V7 Z";
+const SETTLEMENT = "M-7 7 V-2 L0 -9 L7 -2 V7 Z";
 const CITY = "M-11 8 V-4 L-4 -10 L2 -4 V-2 H11 V8 Z";
 
 interface Props {
@@ -183,8 +183,8 @@ export function Board({ view, cursor, moment, showBest, hover }: Props) {
         return (
           <g aria-label="robber">
             <ellipse cx={rx} cy={ry + 14} rx="9" ry="3.5" fill="rgba(0,0,0,.35)" />
-            <path d={`M ${rx - 8} ${ry + 13} Q ${rx - 7} ${ry - 4} ${rx} ${ry - 6} Q ${rx + 7} ${ry - 4} ${rx + 8} ${ry + 13} Z`} fill="#2b2f33" />
-            <circle cx={rx} cy={ry - 10} r="6" fill="#2b2f33" />
+            <path d={`M ${rx - 8} ${ry + 13} Q ${rx - 7} ${ry - 4} ${rx} ${ry - 6} Q ${rx + 7} ${ry - 4} ${rx + 8} ${ry + 13} Z`} fill="#0F1B24" />
+            <circle cx={rx} cy={ry - 10} r="6" fill="#0F1B24" />
           </g>
         );
       })()}
