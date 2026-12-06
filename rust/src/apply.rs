@@ -421,13 +421,19 @@ impl State {
         self.players[seat].components.as_slice().iter().position(|&c| c >> node & 1 == 1)
     }
 
-    /// Longest trail over the player's roads starting in ``nodes``.
+    /// Longest trail over the player's roads starting in ``nodes``. A road
+    /// counts up to an enemy building but doesn't go past it.
     fn longest_path(&self, nodes: u64, seat: usize) -> i16 {
         fn trail(s: &State, node: usize, roads: u128, enemies: u64) -> i16 {
             let mut best = 0;
             for &(next, edge) in &s.map.neighbors[node] {
-                if roads >> edge & 1 == 1 && enemies >> next & 1 == 0 {
-                    best = best.max(1 + trail(s, next as usize, roads & !(1 << edge), enemies));
+                if roads >> edge & 1 == 1 {
+                    let further = if enemies >> next & 1 == 1 {
+                        0
+                    } else {
+                        trail(s, next as usize, roads & !(1 << edge), enemies)
+                    };
+                    best = best.max(1 + further);
                 }
             }
             best
