@@ -18,7 +18,7 @@ def main():
     ap.add_argument("--host", default="127.0.0.1", help="address to listen on")
     ap.add_argument("--public", nargs="+", metavar="HOSTNAME",
                     help="serve visitors on these host names (behind a proxy): they can't delete games, "
-                         "change settings, pause or reset analyses")
+                         "pause or reset analyses, and change settings only within bounds")
     args = ap.parse_args()
     url = f"http://127.0.0.1:{args.port}"
     if args.open:

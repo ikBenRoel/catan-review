@@ -19,7 +19,7 @@ interface Place {
 }
 
 /** One line on what the simulations are doing, with a small progress bar. */
-function EngineStatus({ view, status, online, complete, send }: { view: View; status: Status | null; online: boolean; complete: boolean; send(m: object): void }) {
+function EngineStatus({ view, status, online, complete, send, shared }: { view: View; status: Status | null; online: boolean; complete: boolean; send(m: object): void; shared: boolean }) {
   if (!online) return <span>The review server is offline. Start it with start-app.cmd.</span>;
   const here = status?.queue.find((q) => q.game === view.id && q.viewer === view.viewer);
   const analyse = () => send({ t: "analyse", game: view.id, viewer: view.viewer, first: true });
@@ -38,7 +38,12 @@ function EngineStatus({ view, status, online, complete, send }: { view: View; st
         {status!.paused ? "Paused" : running ? "Reviewing" : "Waiting"} · {here.decisions[0]} of {here.decisions[1]} decisions
         {!status!.paused && running && here.secondsLeft ? ` · about ${duration(here.secondsLeft)} left` : ""}
       </span>
-      <button className="hbtn small" onClick={() => send({ t: "pause", paused: !status!.paused })}>{status!.paused ? "Resume" : "Pause"}</button>
+      {shared ? (
+        // On the public demo visitors can't pause the shared engine; asking for this review resumes it.
+        status!.paused && <button className="hbtn small" onClick={analyse}>Resume</button>
+      ) : (
+        <button className="hbtn small" onClick={() => send({ t: "pause", paused: !status!.paused })}>{status!.paused ? "Resume" : "Pause"}</button>
+      )}
       {!running && <button className="hbtn small" onClick={analyse}>Review this one first</button>}
     </>
   );
@@ -233,7 +238,7 @@ export default function App() {
       {ready && (
         <div className="demo-note">
           <span>You play {name(view.viewer)}.</span>
-          <EngineStatus view={view} status={live.status} online={live.online} complete={complete} send={live.send} />
+          <EngineStatus view={view} status={live.status} online={live.online} complete={complete} send={live.send} shared={!!meta?.public} />
         </div>
       )}
 

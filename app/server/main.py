@@ -87,11 +87,14 @@ def create_app(hosts=None, public=False):
     def meta_now():
         return {
             "cores": store.CORES,
-            "engines": store.ENGINES,
+            "engines": store.PUBLIC_ENGINES if public else store.ENGINES,
             "bots": [{"id": k, "name": v[0], "hint": v[1]} for k, v in bots.BOTS.items()],
             "defaults": store.DEFAULTS,
-            "limits": store.LIMITS,
+            "limits": store.PUBLIC_LIMITS if public else store.LIMITS,
             "settings": engine.settings,
+            # On the public demo: settings visitors can't change, shown nowhere.
+            "public": public,
+            "fixed": list(store.PUBLIC_FIXED) if public else [],
         }
 
     @app.get("/api/meta")
@@ -104,13 +107,8 @@ def create_app(hosts=None, public=False):
 
     @app.put("/api/settings")
     def put_settings(values: dict):
-        if public:
-            # Visitors may pick which bot suggests moves; the cost settings stay the owner's.
-            now = engine.settings
-            if {**store.clean(values, now), "bot": now["bot"]} != {**now}:
-                raise HTTPException(403, "only the bot can be changed on the public demo")
-            values = {k: v for k, v in values.items() if k == "bot"}
-        return engine.change_settings(values)
+        # On the public demo within smaller bounds (settings.PUBLIC_LIMITS).
+        return engine.change_settings(values, public)
 
     @app.get("/api/games")
     def games():

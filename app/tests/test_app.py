@@ -76,6 +76,19 @@ def test_settings_are_checked():
             settings.clean(bad)
 
 
+def test_public_settings():
+    base = settings.clean({"threads": 1, "cap": 8192})
+    # Visitors change the analysis within the public bounds...
+    out = settings.clean({"engine": settings.PUBLIC_ENGINES[0], "seed": 7, "candidates": 3, "decisions": "main"}, base, public=True)
+    assert (out["seed"], out["candidates"], out["decisions"]) == (7, 3, "main")
+    # ...an unchanged value past them doesn't get in the way...
+    assert settings.clean({"cap": 8192, "threads": 1, "z": 3}, base, public=True)["z"] == 3
+    # ...but not the threads, the slow engine, or more than the bounds.
+    for bad in ({"threads": 2}, {"engine": "python"}, {"cap": 4096}, {"candidates": 12}):
+        with pytest.raises(ValueError):
+            settings.clean(bad, base, public=True)
+
+
 def test_server(match):
     with TestClient(create_app()) as client:
         client.put("/api/settings", json={"threads": 2, "curveWorlds": 32, "start": 16, "cap": 16}).raise_for_status()
