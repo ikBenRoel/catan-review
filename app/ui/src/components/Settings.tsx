@@ -55,7 +55,9 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
     setSaving(true);
     setError("");
     try {
-      onSaved(await api<Values>("settings", { method: "PUT", body: draft }));
+      // Only what changed: on the public demo the rest may lie outside the visitors' bounds.
+      const body = Object.fromEntries(Object.entries(draft).filter(([k, v]) => String(meta.settings[k as keyof Values]) !== String(v)));
+      onSaved(await api<Values>("settings", { method: "PUT", body }));
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -72,7 +74,7 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
       footer={
         <>
           {error && <p className="error">{error}</p>}
-          <button className="hbtn" onClick={() => setDraft({ ...meta.defaults })}><RotateCcw /> Analysis defaults</button>
+          <button className="hbtn" onClick={() => setDraft({ ...meta.defaults, ...Object.fromEntries(meta.fixed.map((k) => [k, meta.settings[k as keyof Values]])) })}><RotateCcw /> Analysis defaults</button>
           <button className="hbtn primary" disabled={!changed || saving} onClick={apply}>Apply to analysis</button>
         </>
       }
@@ -89,6 +91,7 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
       <Field label="Analyse a game when it opens"><Choice value={prefs.autoAnalyse} onChange={(autoAnalyse) => setPrefs({ autoAnalyse })} options={SWITCH} /></Field>
 
       <h3>Analysis</h3>
+      {meta.public && <p className="muted">On this demo these settings are shared by everyone who visits.</p>}
       <Field label="Bot that suggests a move" hint={meta.bots.find((b) => b.id === draft.bot)?.hint}>
         <select aria-label="Bot" value={String(draft.bot)} onChange={(e) => set("bot")(e.target.value)}>
           {meta.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -113,14 +116,16 @@ export function Settings({ meta, prefs, setPrefs, onSaved, onReset, onClose }: P
         )}
         <Field label="Worlds per point of the line" hint="More is steadier and slower">{number("curveWorlds", 32)}</Field>
 
-        <Field label="Threads" hint={`This machine has ${meta.cores}`}>{number("threads")}</Field>
-        <Field label="Engine" hint="Who plays the simulated games: the value bot (Rust fast, Python the reference) or the much stronger planner, 1 vs 1 only">
+        {!meta.fixed.includes("threads") && <Field label="Threads" hint={`This machine has ${meta.cores}`}>{number("threads")}</Field>}
+        <Field label="Engine" hint={`Who plays the simulated games: the value bot (Rust fast${meta.engines.includes("python") ? ", Python the reference" : ""}) or the much stronger planner, 1 vs 1 only`}>
           <Choice value={String(draft.engine)} onChange={set("engine")} options={meta.engines.map((e) => [e, ENGINE_NAMES[e] ?? e] as [string, string])} />
         </Field>
         <Field label="Seed" hint="Which hidden worlds are drawn">{number("seed")}</Field>
-        <Field label="This game's results" hint="Throw them away and simulate again">
-          <button className="hbtn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
-        </Field>
+        {!meta.public && (
+          <Field label="This game's results" hint="Throw them away and simulate again">
+            <button className="hbtn" onClick={() => { if (confirm("Throw away the simulations of this game from this seat?")) { onReset(); onClose(); } }}>Start over</button>
+          </Field>
+        )}
       </details>
     </Dialog>
   );

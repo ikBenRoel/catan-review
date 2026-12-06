@@ -25,6 +25,10 @@ export interface Meta {
   defaults: Settings;
   limits: Record<string, [number, number]>;
   settings: Settings;
+  /** The public demo: settings are shared by every visitor. */
+  public: boolean;
+  /** Settings visitors can't change there (not shown). */
+  fixed: string[];
 }
 
 export interface GameSummary {

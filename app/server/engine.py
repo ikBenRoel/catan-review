@@ -129,9 +129,9 @@ class Engine:
         self.publish(self.snapshot(a))
         self.wake.set()
 
-    def change_settings(self, raw):
+    def change_settings(self, raw, public=False):
         """Applies new settings. Pages then ask to watch again."""
-        value = store.save(raw)
+        value = store.save(raw, public)
         with self.lock:
             old, self.settings = self.settings, value
             if (old["engine"], old["seed"]) != (value["engine"], value["seed"]):

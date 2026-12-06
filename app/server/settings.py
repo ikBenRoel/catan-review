@@ -49,19 +49,43 @@ LIMITS = {
 }
 CHOICES = {"method": ("adaptive", "fixed"), "decisions": ("all", "main"), "engine": tuple(ENGINES), "bot": tuple(bots.BOTS)}
 
+# The public demo shares one server (and one set of settings) among visitors:
+# they change the analysis within these bounds; the threads stay the owner's
+# and the slow reference engine isn't offered.
+PUBLIC_FIXED = ("threads",)
+PUBLIC_ENGINES = [e for e in ENGINES if e != "python"]
+PUBLIC_LIMITS = {
+    **{k: v for k, v in LIMITS.items() if k not in PUBLIC_FIXED},
+    "worlds": (16, 1024),
+    "start": (16, 512),
+    "step": (16, 512),
+    "cap": (16, 2048),
+    "candidates": (2, 8),
+    "curveWorlds": (32, 512),
+}
+PUBLIC_CHOICES = {**CHOICES, "engine": tuple(PUBLIC_ENGINES)}
+
 _lock = threading.Lock()
 
 
-def clean(raw, base=None):
-    """``raw`` laid over ``base``, refusing anything out of range."""
+def clean(raw, base=None, public=False):
+    """``raw`` laid over ``base``, refusing anything out of range (of the
+    public demo's ranges when ``public``)."""
     out = dict(base or DEFAULTS)
+    choices, limits = (PUBLIC_CHOICES, PUBLIC_LIMITS) if public else (CHOICES, LIMITS)
     for key, value in (raw or {}).items():
-        if key in CHOICES:
-            if value not in CHOICES[key]:
-                raise ValueError(f"{key} must be one of: {', '.join(CHOICES[key])}")
+        if public and key in out and str(value) == str(out[key]):
+            continue  # unchanged, even where the owner went past the public bounds
+        if public and key in PUBLIC_FIXED:
+            if value != out[key]:
+                raise ValueError(f"{key} can't be changed on the public demo")
+            continue
+        if key in choices:
+            if value not in choices[key]:
+                raise ValueError(f"{key} must be one of: {', '.join(choices[key])}")
             out[key] = value
-        elif key in LIMITS:
-            lo, hi = LIMITS[key]
+        elif key in limits:
+            lo, hi = limits[key]
             kind = float if key == "z" else int
             try:
                 number = kind(value)
@@ -86,9 +110,9 @@ def load():
         return dict(DEFAULTS)
 
 
-def save(raw):
+def save(raw, public=False):
     with _lock:
-        value = clean(raw, load())
+        value = clean(raw, load(), public)
         write_json(PATH, value)
         return value
 
