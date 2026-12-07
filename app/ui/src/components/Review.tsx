@@ -163,8 +163,8 @@ function Result({ view }: { view: View }) {
 }
 
 /** What the selected action was worth, and what was better. */
-export function Current({ view, cursor, results, moment, isDecision, showBest, setShowBest, onHover, more }: {
-  view: View; cursor: number; results: Results; moment: Moment | undefined; isDecision: boolean;
+export function Current({ view, cursor, results, moment, isDecision, busy, showBest, setShowBest, onHover, more }: {
+  view: View; cursor: number; results: Results; moment: Moment | undefined; isDecision: boolean; busy: boolean;
   showBest: boolean; setShowBest(v: boolean): void; onHover(t: Target): void; more(): void;
 }) {
   const [all, setAll] = useState(false);
@@ -175,10 +175,15 @@ export function Current({ view, cursor, results, moment, isDecision, showBest, s
   if (!entry || !isDecision || !moment) {
     return (
       <div className="box moment">
-        <h2 className="small">{!entry ? "Start of the game" : isDecision ? "Not rated yet" : "No decision of yours here"}</h2>
+        <h2 className="small">
+          {entry && isDecision && busy && <span className="spinner" aria-hidden />}
+          {!entry ? "Start of the game" : isDecision ? (busy ? "Rating this decision…" : "Not rated yet") : "No decision of yours here"}
+        </h2>
         <p className="sub">
           {entry && isDecision
-            ? "The engine is still simulating this decision."
+            ? busy
+              ? "The engine is playing out every option in simulated games. This can take a while."
+              : "This decision is waiting for the engine."
             : `Step through the game, or jump to ${next ? `your next decision on turn ${next.turn}` : "a decision in the list"}.`}
         </p>
         {entry && (

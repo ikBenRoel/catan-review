@@ -29,6 +29,8 @@ export interface Meta {
   public: boolean;
   /** Settings visitors can't change there (not shown). */
   fixed: string[];
+  /** Public demo: the fully reviewed game every visit opens on. */
+  start: string | null;
 }
 
 export interface GameSummary {

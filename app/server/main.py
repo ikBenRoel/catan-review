@@ -67,10 +67,23 @@ def create_app(hosts=None, public=False):
         hub.loop = asyncio.get_running_loop()
         await asyncio.to_thread(library.list)
         engine.start()
+        if public:
+            # Visitors shouldn't wait for a review: the bundled games are
+            # worked out ahead under the standard settings.
+            await asyncio.to_thread(standard)
         try:
             yield
         finally:
             await asyncio.to_thread(engine.stop)
+
+    def standard():
+        """Back to the standard settings (threads stay the owner's), then
+        queue every bundled game that isn't fully reviewed under them."""
+        current = engine.settings
+        wanted = {**store.DEFAULTS, **{k: current[k] for k in store.PUBLIC_FIXED}}
+        if wanted != current:
+            engine.change_settings(wanted)
+        engine.precompute([g["id"] for g in library.list() if g["source"] == "saved"])
 
     app = FastAPI(title="Catan review desk", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts or LOCAL)
@@ -84,6 +97,15 @@ def create_app(hosts=None, public=False):
     async def invalid(_request, error):
         return JSONResponse({"detail": str(error)}, 400)
 
+    def start_game():
+        """The game a visitor of the public demo opens on: the first bundled
+        game that is fully reviewed for every seat, so nobody waits."""
+        saved = [g["id"] for g in library.list() if g["source"] == "saved"]
+        for gid in saved:
+            if not any(engine.analysis(gid, c).has_work(engine.settings) for c in library.match(gid).colors()):
+                return gid
+        return saved[0] if saved else None
+
     def meta_now():
         return {
             "cores": store.CORES,
@@ -95,6 +117,7 @@ def create_app(hosts=None, public=False):
             # On the public demo: settings visitors can't change, shown nowhere.
             "public": public,
             "fixed": list(store.PUBLIC_FIXED) if public else [],
+            "start": start_game() if public else None,
         }
 
     @app.get("/api/meta")
@@ -206,6 +229,10 @@ def create_app(hosts=None, public=False):
             sender.cancel()
             hub.queues.discard(queue)
             engine.leave(client)
+            if public and not hub.queues:
+                # The last visitor left: the next one starts from the
+                # standard settings, which are already worked out.
+                await asyncio.to_thread(standard)
 
     if os.path.isdir(DIST):
         app.mount("/", StaticFiles(directory=DIST, html=True), name="ui")

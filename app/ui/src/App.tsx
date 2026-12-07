@@ -20,23 +20,26 @@ interface Place {
 
 /** One line on what the simulations are doing, with a small progress bar. */
 function EngineStatus({ view, status, online, complete, send, shared }: { view: View; status: Status | null; online: boolean; complete: boolean; send(m: object): void; shared: boolean }) {
-  if (!online) return <span>The review server is offline. Start it with start-app.cmd.</span>;
   const here = status?.queue.find((q) => q.game === view.id && q.viewer === view.viewer);
+  const running = !!here && status!.queue[0] === here;
+  const active = running && !status!.paused;
+  // Before the first batch is back there is no rate yet: count up so the wait never looks frozen.
+  const elapsed = useElapsed(active && !here!.secondsLeft ? `${view.id}/${view.viewer}/${here!.decisions[0]}` : null);
+  if (!online) return <span>The review server is offline. Start it with start-app.cmd.</span>;
   const analyse = () => send({ t: "analyse", game: view.id, viewer: view.viewer, first: true });
-  if (!here)
+  if (!here || here.fraction >= 1)
     return complete ? <span>Every decision is reviewed.</span> : (
       <>
         <span>This game isn't fully reviewed yet.</span>
         <button className="hbtn small primary" onClick={analyse}>Review it</button>
       </>
     );
-  const running = status!.queue[0] === here;
   return (
     <>
-      <span className="engine-bar"><i style={{ width: `${here.fraction * 100}%` }} /></span>
-      <span className="num">
+      <span className={active ? "engine-bar active" : "engine-bar"}><i style={{ width: `${here.fraction * 100}%` }} /></span>
+      <span className="num" aria-live="polite">
         {status!.paused ? "Paused" : running ? "Reviewing" : "Waiting"} · {here.decisions[0]} of {here.decisions[1]} decisions
-        {!status!.paused && running && here.secondsLeft ? ` · about ${duration(here.secondsLeft)} left` : ""}
+        {active && (here.secondsLeft ? ` · about ${duration(here.secondsLeft)} left` : ` · simulating, ${clock(elapsed)}`)}
       </span>
       {shared ? (
         // On the public demo visitors can't pause the shared engine; asking for this review resumes it.
@@ -48,6 +51,21 @@ function EngineStatus({ view, status, online, complete, send, shared }: { view: 
     </>
   );
 }
+
+/** Seconds since `key` last changed; null stops the count. */
+function useElapsed(key: string | null) {
+  const since = useRef<{ key: string | null; at: number }>({ key: null, at: 0 });
+  if (since.current.key !== key) since.current = { key, at: Date.now() };
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (key === null) return;
+    const id = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [key]);
+  return Math.floor((Date.now() - since.current.at) / 1000);
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** The artifact's subtitle: who won and where you finished. */
 function subtitle(view: View) {
@@ -95,15 +113,21 @@ export default function App() {
   latest.current = results;
   const mainOnly = meta?.settings.decisions === "main";
 
-  const loadGames = useCallback(async () => {
+  const loadGames = useCallback(async (start?: string | null) => {
     const list = await api<GameSummary[]>("games");
     setGames(list);
-    setPlace((p) => (list.some((g) => g.id === p.game) ? p : { game: list[0]?.id ?? null, viewer: null, cursor: HASH }));
+    setPlace((p) => {
+      // The public demo always opens on its fully reviewed game.
+      if (start && list.some((g) => g.id === start)) return p.game === start ? p : { game: start, viewer: null, cursor: HASH };
+      return list.some((g) => g.id === p.game) ? p : { game: list[0]?.id ?? null, viewer: null, cursor: HASH };
+    });
     return list;
   }, []);
 
   useEffect(() => {
-    Promise.all([api<Meta>("meta").then(setMeta), loadGames()]).catch((e) => setNotice({ text: `The server can't be reached: ${e.message}`, bad: true }));
+    api<Meta>("meta")
+      .then((m) => { setMeta(m); return loadGames(m.start); })
+      .catch((e) => setNotice({ text: `The server can't be reached: ${e.message}`, bad: true }));
   }, [loadGames]);
 
   const known = games.some((g) => g.id === place.game);
@@ -276,6 +300,7 @@ export default function App() {
           <aside className="panel">
             <Summary view={view} rated={rated} others={results.others} setViewer={setViewer} only={only} setOnly={(l) => { setOnly(l); if (l) setPrefs({ moves: "mine" }); }} />
             <Current view={view} cursor={cursor} results={results} moment={moment} isDecision={counted}
+              busy={!!live.status && !live.status.paused && live.status.queue[0]?.game === view.id && live.status.queue[0]?.viewer === view.viewer}
               showBest={showBest} setShowBest={setShowBest} onHover={setHover}
               more={() => live.send({ t: "deepen", game: view.id, viewer: view.viewer, i: cursor - 1 })} />
             <Moves view={view} cursor={cursor} results={results} rated={rated} threshold={SWING}

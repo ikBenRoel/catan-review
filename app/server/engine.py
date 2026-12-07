@@ -93,12 +93,26 @@ class Engine:
     def enqueue(self, gid, viewer, first=False):
         a = self.analysis(gid, viewer)
         with self.lock:
+            if not a.has_work(self.settings):
+                return  # fully reviewed already: nothing to queue
             if a.key in self.queue:
                 if not first:
                     return
                 self.queue.remove(a.key)
             self.queue.insert(0 if first else len(self.queue), a.key)
             self.paused = False
+        self.wake.set()
+        self.publish(self.status())
+
+    def precompute(self, gids):
+        """Queues every seat of these games that still has work under the
+        current settings, behind whatever is queued already."""
+        for gid in gids:
+            for c in self.library.match(gid).colors():
+                a = self.analysis(gid, getattr(c, "value", c))
+                with self.lock:
+                    if a.key not in self.queue and a.has_work(self.settings):
+                        self.queue.append(a.key)
         self.wake.set()
         self.publish(self.status())
 
